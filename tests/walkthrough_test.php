@@ -173,6 +173,33 @@ final class walkthrough_test extends \qbehaviour_walkthrough_test_base {
         $this->check_step_count(1);
     }
 
+    public function test_deferred_feedback_screenvideo_with_attempt_on_last(): void {
+        $this->resetAfterTest();
+        $this->setAdminUser();
+
+        // Create a recordrtc question in the DB.
+        /** @var \core_question_generator $generator */
+        $generator = $this->getDataGenerator()->get_plugin_generator('core_question');
+        $cat = $generator->create_question_category();
+        $question = $generator->create_question('recordrtc', 'screenvideo', ['category' => $cat->id]);
+
+        // Start attempt at the question.
+        $q = \question_bank::load_question($question->id);
+        $this->start_attempt_at_question($q, 'deferredfeedback', 1);
+
+        $this->check_current_state(\question_state::$todo);
+        $this->check_current_mark(null);
+        $this->check_step_count(1);
+        $this->assertEquals('manualgraded', $this->get_qa()->get_behaviour_name());
+
+        // Process a response and check the expected result.
+        $this->process_submission($this->store_submission_file('moodle-screen.webm', 'recording.webm'));
+
+        $this->check_current_state(\question_state::$complete);
+        $this->check_current_mark(null);
+        $this->check_step_count(2);
+    }
+
     public function test_custom_av_with_per_widget_feedback(): void {
         $this->resetAfterTest();
         $this->setAdminUser();

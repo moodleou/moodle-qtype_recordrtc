@@ -18,9 +18,10 @@ Feature: Preview record audio and video questions
       | contextlevel | reference | name           |
       | Course       | C1        | Test questions |
     And the following "questions" exist:
-      | questioncategory | qtype     | name                     | template |
-      | Test questions   | recordrtc | Record audio question    | audio    |
-      | Test questions   | recordrtc | Record customav question | customav |
+      | questioncategory | qtype     | name                             | template    |
+      | Test questions   | recordrtc | Record audio question            | audio       |
+      | Test questions   | recordrtc | Record customav question         | customav    |
+      | Test questions   | recordrtc | Record screen and video question | screenvideo |
 
   Scenario: Preview a question and try to submit nothing
     When I am on the "Record audio question" "core_question > preview" page logged in as teacher
@@ -68,6 +69,16 @@ Feature: Preview record audio and video questions
     And "Download installation.ogg" "link" should exist
     And "Download user_experience.ogg" "link" should exist
     And I should see "Saved: development.ogg, installation.ogg, user_experience.ogg"
+
+  Scenario: Preview a screen recording with video question and try to submit a response
+    Given the following config values are set as admin:
+      | behaviour | immediatefeedback | question_preview |
+      | history   | shown             | question_preview |
+    When I am on the "Record screen and video question" "core_question > preview" page logged in as teacher
+    And I should see "Please record your screen and webcam."
+    And "teacher" has recorded "moodle-screen.webm" as "screen-video" into input "recording" of the record RTC question
+    And I press "Submit and finish"
+    Then "Download recording.webm" "link" should exist
 
   Scenario: Download options can be hidden in record audio questions
     Given the following "permission overrides" exist:

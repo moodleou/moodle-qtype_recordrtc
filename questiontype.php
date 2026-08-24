@@ -54,14 +54,17 @@ class qtype_recordrtc extends question_type {
     /** @var string media type screen record. */
     const MEDIA_TYPE_SCREEN = 'screen';
 
+    /** @var string media type screen record with webcam inset video. */
+    const MEDIA_TYPE_SCREEN_VIDEO = 'screen-video';
+
     /** @var string media type custom AV. */
     const MEDIA_TYPE_CUSTOM_AV = 'customav';
 
     /** @var string validate_widget_placeholders pattern. */
-    const VALIDATE_WIDGET_PLACEHOLDERS = "/\[\[([A-Za-z0-9 _-]+):([a-z]+)(:(?:[0-9]+m)?(?:[0-9]+s)?)?\]\]/";
+    const VALIDATE_WIDGET_PLACEHOLDERS = "/\[\[([A-Za-z0-9 _-]+):([a-z-]+)(:(?:[0-9]+m)?(?:[0-9]+s)?)?\]\]/";
 
     /** @var string get_widget_placeholders pattern. */
-    const GET_WIDGET_PLACEHOLDERS = '/\[\[([a-z0-9_-]+):(audio|video|screen):*([0-9]*m*[0-9]*s*)]]/i';
+    const GET_WIDGET_PLACEHOLDERS = '/\[\[([a-z0-9_-]+):(audio|video|screen-video|screen):*([0-9]*m*[0-9]*s*)]]/i';
 
     #[\Override]
     public function is_manual_graded(): bool {
@@ -245,8 +248,13 @@ class qtype_recordrtc extends question_type {
         [$placeholders, $widgetnames, $widgettypes, $durations] = $matches;
 
         // If mediatype is audio or video or screen, custom place-holder is not allowed, and that is the only check required.
-        if ($mediatype === self::MEDIA_TYPE_AUDIO || $mediatype === self::MEDIA_TYPE_VIDEO ||
-                $mediatype === self::MEDIA_TYPE_SCREEN) {
+        $singlewidgettypes = [
+            self::MEDIA_TYPE_AUDIO,
+            self::MEDIA_TYPE_VIDEO,
+            self::MEDIA_TYPE_SCREEN,
+            self::MEDIA_TYPE_SCREEN_VIDEO,
+        ];
+        if (in_array($mediatype, $singlewidgettypes)) {
             if ($placeholders) {
                 return [get_string('err_placeholdernotallowed', 'qtype_recordrtc',
                     get_string($mediatype, 'qtype_recordrtc')), ''];
@@ -304,7 +312,7 @@ class qtype_recordrtc extends question_type {
 
         // Validate media types.
         foreach ($widgettypes as $mt) {
-            if (!in_array($mt, [self::MEDIA_TYPE_AUDIO, self::MEDIA_TYPE_VIDEO, self::MEDIA_TYPE_SCREEN])) {
+            if (!in_array($mt, $singlewidgettypes)) {
                 $a->text = $mt;
                 $allplacehodlerproblems[] = get_string('err_placeholdermediatype', 'qtype_recordrtc', $a);
             }
@@ -314,6 +322,7 @@ class qtype_recordrtc extends question_type {
         $audiotimelimit = get_config('qtype_recordrtc', 'audiotimelimit');
         $videotimelimit = get_config('qtype_recordrtc', 'videotimelimit');
         $screentimelimit = get_config('qtype_recordrtc', 'screentimelimit');
+        $screenwidgettypes = [self::MEDIA_TYPE_SCREEN, self::MEDIA_TYPE_SCREEN_VIDEO];
         foreach ($durations as $key => $d) {
             if (!$d) {
                 continue;
@@ -338,7 +347,7 @@ class qtype_recordrtc extends question_type {
 
             } else if ($widgettypes[$key] === self::MEDIA_TYPE_VIDEO && $duration > $videotimelimit) {
                 $allplacehodlerproblems[] = get_string('err_videotimelimit', 'qtype_recordrtc', $videotimelimit);
-            } else if ($widgettypes[$key] === self::MEDIA_TYPE_SCREEN && $duration > $screentimelimit) {
+            } else if (in_array($widgettypes[$key], $screenwidgettypes) && $duration > $screentimelimit) {
                 $allplacehodlerproblems[] = get_string('err_screentimelimit', 'qtype_recordrtc', $screentimelimit);
             }
         }
@@ -391,9 +400,10 @@ class qtype_recordrtc extends question_type {
      * @return string the file name that should be used.
      */
     public static function get_media_filename(string $filename, string $mediatype): string {
+        $videowidgettypes = [self::MEDIA_TYPE_VIDEO, self::MEDIA_TYPE_SCREEN, self::MEDIA_TYPE_SCREEN_VIDEO];
         if ($mediatype === self::MEDIA_TYPE_AUDIO) {
             return $filename . '.ogg';
-        } else if ($mediatype === self::MEDIA_TYPE_VIDEO || $mediatype === self::MEDIA_TYPE_SCREEN) {
+        } else if (in_array($mediatype, $videowidgettypes)) {
             return $filename . '.webm';
         }
         throw new coding_exception('Unknown media type ' . $mediatype);

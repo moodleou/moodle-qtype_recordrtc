@@ -8,7 +8,7 @@
       <FIELDS>
         <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
         <FIELD NAME="questionid" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
-        <FIELD NAME="mediatype" TYPE="char" LENGTH="8" NOTNULL="true" DEFAULT="audio" SEQUENCE="false" COMMENT="'audio', 'video' or 'customav'."/>
+        <FIELD NAME="mediatype" TYPE="char" LENGTH="16" NOTNULL="true" DEFAULT="audio" SEQUENCE="false" COMMENT="'audio', 'video', 'screen', 'screen-video' or 'customav'."/>
         <FIELD NAME="timelimitinseconds" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="30" SEQUENCE="false"/>
         <FIELD NAME="allowpausing" TYPE="int" LENGTH="2" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="Whether allowing users to pause during audio/video recording."/>
         <FIELD NAME="canselfrate" TYPE="int" LENGTH="2" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="Whether students can rate their own response"/>

@@ -70,3 +70,12 @@ Feature: Test creating record audio and video questions
 
     And I press "id_submitbutton"
     And "AV question" "table_row" should exist
+
+  @javascript
+  Scenario: Create a screen recording with video question
+    Given I am on the "Course 1" "core_question > course question bank" page logged in as teacher
+    When I add a "item_qtype_recordrtc" question filling the form with:
+      | Question name | Record screen and video question             |
+      | Question text | <p>Please record your screen and webcam.</p> |
+      | id_mediatype  | screen-video                                 |
+    Then "Record screen and video question" "table_row" should exist

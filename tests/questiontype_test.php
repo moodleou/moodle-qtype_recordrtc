@@ -83,6 +83,10 @@ final class questiontype_test extends \question_testcase {
         $this->assertEquals('name.webm', $this->qtype->get_media_filename('name', 'screen'));
     }
 
+    public function test_get_screenvideo_filename(): void {
+        $this->assertEquals('name.webm', $this->qtype->get_media_filename('name', 'screen-video'));
+    }
+
     public function test_get_widget_placeholders_no_placeholder(): void {
         $questiontext = 'Record your answer about your experience doing this Module.';
         $this->assertEquals([], $this->qtype->get_widget_placeholders($questiontext));
@@ -219,6 +223,48 @@ final class questiontype_test extends \question_testcase {
         [$errors, $fixedquestiontext] = $this->qtype->validate_widget_placeholders($questiontext, 'audio');
         $this->assertEquals($expected, $errors);
         $this->assertEquals('', $fixedquestiontext);
+    }
+
+    public function test_validate_widget_placeholders_not_allowed_screenvideo(): void {
+
+        // Placeholder(s) provided within the question text with mediatype set to 'screen-video'.
+        $questiontext = 'Record the answers by saying your name [[name:audio]], share screen [[name2:screen]]';
+        $expected = get_string(
+            'err_placeholdernotallowed',
+            'qtype_recordrtc',
+            get_string('screen-video', 'qtype_recordrtc')
+        );
+        [$errors, $fixedquestiontext] = $this->qtype->validate_widget_placeholders($questiontext, 'screen-video');
+        $this->assertEquals($expected, $errors);
+        $this->assertEquals('', $fixedquestiontext);
+    }
+
+    public function test_question_saving_screenvideo(): void {
+        $this->resetAfterTest(true);
+        $this->setAdminUser();
+
+        $generator = $this->getDataGenerator()->get_plugin_generator('core_question');
+        $cat = $generator->create_question_category();
+
+        $formdata = \test_question_maker::get_question_form_data('recordrtc', 'screenvideo');
+        $formdata->timelimitinseconds = [
+            'timeunit' => 1,
+            'number' => 30,
+        ];
+        $formdata->category = "{$cat->id},{$cat->contextid}";
+        \qtype_recordrtc_edit_form::mock_submit((array) $formdata);
+
+        $questiondata = \test_question_maker::get_question_data('recordrtc', 'screenvideo');
+        $form = \question_test_helper::get_question_editing_form($cat, $questiondata);
+
+        $this->assertTrue($form->is_validated());
+
+        $fromform = $form->get_data();
+
+        $returnedfromsave = $this->qtype->save_question($questiondata, $fromform);
+        $actualquestiondata = \question_bank::load_question_data($returnedfromsave->id);
+
+        $this->assertEquals('screen-video', $actualquestiondata->options->mediatype);
     }
 
     public function test_question_saving(): void {

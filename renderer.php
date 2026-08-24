@@ -31,6 +31,8 @@ use qtype_recordrtc\output\video_playback;
 use qtype_recordrtc\output\video_recorder;
 use qtype_recordrtc\output\screen_playback;
 use qtype_recordrtc\output\screen_recorder;
+use qtype_recordrtc\output\screen_video_playback;
+use qtype_recordrtc\output\screen_video_recorder;
 
 /**
  * Generates output for record audio and video questions.
@@ -96,6 +98,9 @@ class qtype_recordrtc_renderer extends qtype_renderer {
                     case 'screen':
                         $playback = new screen_playback($filename, $recordingurl, $candownload);
                         break;
+                    case 'screen-video':
+                        $playback = new screen_video_playback($filename, $recordingurl, $candownload);
+                        break;
                     default:
                         $playback = new video_playback($filename, $recordingurl, $candownload);
                         break;
@@ -131,6 +136,15 @@ class qtype_recordrtc_renderer extends qtype_renderer {
                     case 'screen':
                         $recorder = new screen_recorder($filename,
                             $widget->maxduration, $question->allowpausing, $recordingurl, $candownload);
+                        break;
+                    case 'screen-video':
+                        $recorder = new screen_video_recorder(
+                            $filename,
+                            $widget->maxduration,
+                            $question->allowpausing,
+                            $recordingurl,
+                            $candownload
+                        );
                         break;
                     default:
                         $recorder = new video_recorder($filename,
@@ -221,6 +235,7 @@ class qtype_recordrtc_renderer extends qtype_renderer {
             'startrecording',
             'stoprecording',
             'startsharescreen',
+            'startsharescreenvideox',
             'timedisplay',
             'uploadaborted',
             'uploadcomplete',

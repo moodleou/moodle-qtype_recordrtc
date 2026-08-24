@@ -36,6 +36,7 @@
 import Log from 'core/log';
 import ModalAlert from 'core/local/modal/alert';
 import Templates from 'core/templates';
+import {composite} from 'qtype_recordrtc/screen_video_compositor';
 
 /**
  * Verify that the question type can work. If not, show a warning.
@@ -56,6 +57,18 @@ function checkCanWork() {
         return 'nothttps';
     }
 }
+
+/**
+ * Map from a widget's media type to the tag name of the HTML element used to show it.
+ *
+ * @type {Object<string, string>}
+ */
+const MEDIA_ELEMENT_TAGS = {
+    audio: 'audio',
+    video: 'video',
+    screen: 'video',
+    'screen-video': 'video',
+};
 
 /**
  * Object for actually doing the recording.
@@ -87,6 +100,12 @@ function Recorder(widget, mediaSettings, owner, uploadInfo) {
      * @type {MediaStream} during recording, the stream of incoming media.
      */
     let mediaStream = null;
+
+    /**
+     * @type {Function} idempotent teardown for the current capture attempt (source streams,
+     * and for screen-video, the compositor). Reset to a no-op at the start of each startRecording().
+     */
+    let disposeCaptureSession = function() {};
 
     /**
      * @type {MediaRecorder} the recorder that is capturing stream.
@@ -128,8 +147,7 @@ function Recorder(widget, mediaSettings, owner, uploadInfo) {
     const button = widget.querySelector('button.qtype_recordrtc-main-button');
     const pauseButton = widget.querySelector('.qtype_recordrtc-pause-button button');
     const controlRow = widget.querySelector('.qtype_recordrtc-control-row');
-    const mediaElement = widget.querySelector('.qtype_recordrtc-media-player ' +
-        (mediaSettings.name === 'screen' ? 'video' : mediaSettings.name));
+    const mediaElement = widget.querySelector('.qtype_recordrtc-media-player ' + MEDIA_ELEMENT_TAGS[mediaSettings.name]);
     const noMediaPlaceholder = widget.querySelector('.qtype_recordrtc-no-recording-placeholder');
     const timeDisplay = widget.querySelector('.qtype_recordrtc-time-left');
     const progressBar = widget.querySelector('.qtype_recordrtc-time-left .qtype_recordrtc-timer-front');
@@ -218,6 +236,16 @@ function Recorder(widget, mediaSettings, owner, uploadInfo) {
         chunks = [];
         bytesRecordedSoFar = 0;
 
+        // Start each new attempt with a clean slate: whatever the previous attempt (if any)
+        // set this to has already run (see the callers of disposeCaptureSession()).
+        disposeCaptureSession = function() {};
+
+        // Screen + webcam video: composited capture.
+        if (mediaSettings.name === 'screen-video') {
+            startScreenVideoCapture();
+            return;
+        }
+
         // Normal case.
         if (mediaSettings.name !== 'screen') {
             navigator.mediaDevices.getUserMedia(mediaSettings.mediaConstraints)
@@ -287,6 +315,89 @@ function Recorder(widget, mediaSettings, owner, uploadInfo) {
     }
 
     /**
+     * Build an idempotent disposer that stops the given source streams and, if provided,
+     * calls the compositor's own stop() to tear down its canvas/AudioContext resources.
+     *
+     * Ownership split: this disposer stops the *source* streams (screen, camera, mic) because
+     * the Recorder is what acquired them. The compositor's stop() only tears down what the
+     * compositor itself created (draw loop, AudioContext, output track) - it never touches the
+     * source streams, since it does not own them.
+     *
+     * @param {MediaStream[]} sources source streams to stop the tracks of.
+     * @param {Function|null} compositorStop the compositor's stop() function, or null if none.
+     * @return {Function} idempotent disposer.
+     */
+    function makeDisposer(sources, compositorStop) {
+        let disposed = false;
+        return function() {
+            if (disposed) {
+                return;
+            }
+            disposed = true;
+            if (compositorStop) {
+                compositorStop();
+            }
+            sources.forEach(source => {
+                if (!source) {
+                    return;
+                }
+                source.getTracks().forEach(track => track.stop());
+            });
+        };
+    }
+
+    /**
+     * Start a screen + webcam video capture: get the screen first, and only once that has
+     * succeeded, ask for the camera and microphone. This deliberately does not use
+     * Promise.allSettled from the start, because prompting for the camera before the user has
+     * even chosen a screen/window/tab to share is a confusing sequence for the user, and because
+     * a screen-share refusal should not leave a live camera stream open.
+     */
+    function startScreenVideoCapture() {
+        navigator.mediaDevices.getDisplayMedia(mediaSettings.mediaConstraints)
+            .then(function(screenStream) {
+                screenStream.getVideoTracks()[0].addEventListener('ended', handleStopSharing);
+
+                return Promise.allSettled([
+                    navigator.mediaDevices.getUserMedia(mediaSettings.cameraConstraints),
+                    navigator.mediaDevices.getUserMedia({audio: true}),
+                ]).then(function(results) {
+                    const [cameraResult, micResult] = results;
+
+                    if (cameraResult.status !== 'fulfilled') {
+                        // Without the camera there is nothing to composite. Dispose the screen too.
+                        screenStream.getTracks().forEach(track => track.stop());
+                        throw cameraResult.reason;
+                    }
+                    const cameraStream = cameraResult.value;
+                    const micStream = micResult.status === 'fulfilled' ? micResult.value : null;
+                    if (micResult.status !== 'fulfilled') {
+                        Log.debug("Could not capture microphone. Continuing without. Reason: " + micResult.reason);
+                    }
+
+                    return composite(screenStream, cameraStream, micStream, {
+                        width: mediaSettings.width,
+                        height: mediaSettings.height,
+                    }).then(function(result) {
+                        disposeCaptureSession = makeDisposer(
+                            [screenStream, cameraStream, micStream],
+                            result.stop
+                        );
+                        handleCaptureStarting(result.stream);
+                    }).catch(function(error) {
+                        screenStream.getTracks().forEach(track => track.stop());
+                        cameraStream.getTracks().forEach(track => track.stop());
+                        if (micStream) {
+                            micStream.getTracks().forEach(track => track.stop());
+                        }
+                        throw error;
+                    });
+                });
+            })
+            .catch(handleCaptureFailed);
+    }
+
+    /**
      * Callback once getUserMedia has permission from the user to access the recording devices.
      *
      * @param {MediaStream} stream the stream to record.
@@ -305,6 +416,7 @@ function Recorder(widget, mediaSettings, owner, uploadInfo) {
                 break;
 
             case 'video':
+            case 'screen-video':
                 mediaElement.play();
                 mediaElement.controls = false;
 
@@ -364,8 +476,9 @@ function Recorder(widget, mediaSettings, owner, uploadInfo) {
             widget.dataset.state = 'new';
             mediaElement.parentElement.classList.add('hide');
             noMediaPlaceholder.classList.remove('hide');
-            setButtonLabel('startsharescreen');
+            setButtonLabel(mediaSettings.name === 'screen-video' ? 'startsharescreenvideox' : 'startsharescreen');
             button.blur();
+            disposeCaptureSession();
         } else {
             const controlEl = widget.querySelector('.qtype_recordrtc-control-row');
             if (!controlEl.classList.contains('hide')) {
@@ -480,6 +593,10 @@ function Recorder(widget, mediaSettings, owner, uploadInfo) {
         for (let i = 0; i < tracks.length; i++) {
             tracks[i].stop();
         }
+
+        // For screen-video, mediaStream above is only the composited canvas output. Also tear
+        // down the source streams (screen, camera, mic) and the compositor's own resources.
+        disposeCaptureSession();
     }
 
     /**
@@ -599,6 +716,8 @@ function Recorder(widget, mediaSettings, owner, uploadInfo) {
         if (mediaRecorder && mediaRecorder.state !== 'inactive') {
             mediaRecorder.stop();
         }
+
+        disposeCaptureSession();
 
         // Changes 'CertainError' -> 'gumcertain' to match language string names.
         const stringName = 'gum' + error.name.replace('Error', '').toLowerCase();
@@ -1020,7 +1139,7 @@ function Recorder(widget, mediaSettings, owner, uploadInfo) {
      * Check if media setting is video or screen.
      */
     function isVideoRecording() {
-        return mediaSettings.name === 'video' || mediaSettings.name === 'screen';
+        return mediaSettings.name === 'video' || mediaSettings.name === 'screen' || mediaSettings.name === 'screen-video';
     }
 }
 
@@ -1104,6 +1223,30 @@ function ScreenSettings(bitRate, width, height) {
 }
 
 /**
+ * Object that controls the settings for recording screen with a webcam video inset.
+ *
+ * Inherits the screen-recording settings (same profile as ScreenSettings, per the
+ * screen-profile inheritance decision), and adds the constraints for the inset webcam.
+ *
+ * @param {string} bitRate desired screen bitrate.
+ * @param {string} width desired width.
+ * @param {string} height desired height.
+ * @constructor
+ */
+function ScreenVideoSettings(bitRate, width, height) {
+    ScreenSettings.call(this, bitRate, width, height);
+    this.name = 'screen-video';
+    this.cameraConstraints = {
+        video: {
+            width: {ideal: 320},
+            height: {ideal: 240},
+        },
+    };
+}
+ScreenVideoSettings.prototype = Object.create(ScreenSettings.prototype);
+ScreenVideoSettings.prototype.constructor = ScreenVideoSettings;
+
+/**
  * Represents one record audio or video question.
  *
  * @param {string} questionId id of the outer question div.
@@ -1130,7 +1273,8 @@ function RecordRtcQuestion(questionId, settings) {
     const thisQuestion = this;
 
     // We may have more than one widget in a question.
-    questionDiv.querySelectorAll('.qtype_recordrtc-audio-widget, .qtype_recordrtc-video-widget, .qtype_recordrtc-screen-widget')
+    questionDiv.querySelectorAll('.qtype_recordrtc-audio-widget, .qtype_recordrtc-video-widget, ' +
+        '.qtype_recordrtc-screen-widget, .qtype_recordrtc-screen-video-widget')
         .forEach(function(widget) {
             // Get the appropriate options.
             let typeInfo;
@@ -1140,6 +1284,9 @@ function RecordRtcQuestion(questionId, settings) {
                     break;
                 case 'screen':
                     typeInfo = new ScreenSettings(settings.screenBitRate, settings.screenWidth, settings.screenHeight);
+                    break;
+                case 'screen-video':
+                    typeInfo = new ScreenVideoSettings(settings.screenBitRate, settings.screenWidth, settings.screenHeight);
                     break;
                 default:
                     typeInfo = new VideoSettings(settings.videoBitRate, settings.videoWidth, settings.videoHeight);
@@ -1160,7 +1307,8 @@ function RecordRtcQuestion(questionId, settings) {
      */
     function setSubmitButtonState() {
         let anyRecorded = false;
-        questionDiv.querySelectorAll('.qtype_recordrtc-audio-widget, .qtype_recordrtc-video-widget, .qtype_recordrtc-screen-widget')
+        questionDiv.querySelectorAll('.qtype_recordrtc-audio-widget, .qtype_recordrtc-video-widget, ' +
+            '.qtype_recordrtc-screen-widget, .qtype_recordrtc-screen-video-widget')
             .forEach(function(widget) {
                 if (widget.dataset.state === 'recorded') {
                     anyRecorded = true;
@@ -1210,7 +1358,8 @@ function RecordRtcQuestion(questionId, settings) {
 function addPlaybackErrorHandlingToVideoElements(questionId) {
     const questionDiv = document.getElementById(questionId);
     // Retrieve all video and screen widgets.
-    const mediaElements = questionDiv.querySelectorAll('.qtype_recordrtc-screen-widget, .qtype_recordrtc-video-widget');
+    const mediaElements = questionDiv.querySelectorAll(
+        '.qtype_recordrtc-screen-widget, .qtype_recordrtc-video-widget, .qtype_recordrtc-screen-video-widget');
 
     // We only need to do some if any have a recording.
     if (!Array.prototype.some.call(mediaElements, media => (media.querySelector('video:not([data-source=""])') !== null))) {
@@ -1222,7 +1371,8 @@ function addPlaybackErrorHandlingToVideoElements(questionId) {
             closebutton: true,
             announce: true,
             message: questionDiv.querySelector(
-                '.qtype_recordrtc-video-widget, .qtype_recordrtc-screen-widget').dataset.errorMessage,
+                '.qtype_recordrtc-video-widget, .qtype_recordrtc-screen-widget, ' +
+                '.qtype_recordrtc-screen-video-widget').dataset.errorMessage,
         }
     ).then(({html}) => {
         // Loop through the mediaElements list.

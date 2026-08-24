@@ -74,6 +74,7 @@ class widget_info {
                 $limit = get_config('qtype_recordrtc', 'audiotimelimit');
                 break;
             case \qtype_recordrtc::MEDIA_TYPE_SCREEN:
+            case \qtype_recordrtc::MEDIA_TYPE_SCREEN_VIDEO:
                 $limit = get_config('qtype_recordrtc', 'screentimelimit');
                 break;
             case \qtype_recordrtc::MEDIA_TYPE_VIDEO:

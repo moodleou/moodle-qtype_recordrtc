@@ -273,6 +273,18 @@ function xmldb_qtype_recordrtc_upgrade(int $oldversion): bool {
         upgrade_plugin_savepoint(true, 2022041900, 'qtype', 'recordrtc');
     }
 
+    if ($oldversion < 2026082000) {
+        // Widen field mediatype on table qtype_recordrtc_options to fit the new 'screen-video' value.
+        $table = new xmldb_table('qtype_recordrtc_options');
+        $field = new xmldb_field('mediatype', XMLDB_TYPE_CHAR, '16', null, XMLDB_NOTNULL, null, 'audio', 'questionid');
+
+        // Launch change of precision for field mediatype.
+        $dbman->change_field_precision($table, $field);
+
+        // Recordrtc savepoint reached.
+        upgrade_plugin_savepoint(true, 2026082000, 'qtype', 'recordrtc');
+    }
+
     return true;
 }
 
