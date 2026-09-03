@@ -34,7 +34,7 @@
  */
 
 import Log from 'core/log';
-import ModalFactory from 'core/modal_factory';
+import ModalAlert from 'core/local/modal/alert';
 import Templates from 'core/templates';
 
 /**
@@ -1183,8 +1183,7 @@ function RecordRtcQuestion(questionId, settings) {
      * @return {Promise}
      */
     function showAlert(subject) {
-        return ModalFactory.create({
-            type: ModalFactory.types.ALERT,
+        return ModalAlert.create({
             title: M.util.get_string(subject + '_title', 'qtype_recordrtc'),
             body: M.util.get_string(subject, 'qtype_recordrtc'),
         }).then(function(modal) {
