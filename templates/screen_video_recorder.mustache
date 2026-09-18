@@ -51,11 +51,15 @@
         <video controls class="w-100 d-none"{{^candownload}} oncontextmenu="return false;" controlsList=" nodownload"{{/candownload}} data-source="{{recordingurl}}">
         </video>
     </span>
-    <span>
+    <span class="qtype_recordrtc-main-row w-100">
         <button {{#hasrecording}}disabled {{/hasrecording}} type="button" class="qtype_recordrtc-main-button btn btn-secondary osep-smallbutton m-0 w-100">
             {{! Seemingly unnecessary space inside the span is needed for screen-readers, and it must be a non-breaking space. }}
             {{^hasrecording}}{{#str}}startsharescreenvideox, qtype_recordrtc, <span class="sr-only visually-hidden">&nbsp;{{widgetname}}</span>{{/str}}{{/hasrecording}}
             {{#hasrecording}}{{#str}}recordagainx, qtype_recordrtc, <span class="sr-only visually-hidden">&nbsp;{{widgetname}}</span>{{/str}}{{/hasrecording}}
+        </button>
+        <button type="button" data-pip-launcher hidden disabled
+                class="qtype_recordrtc-pip-launcher btn btn-secondary osep-smallbutton ms-1 me-0">
+            {{#str}}pipopen, qtype_recordrtc{{/str}}
         </button>
     </span>
     <span class="qtype_recordrtc-control-row w-100 hide">
@@ -71,6 +75,10 @@
         {{/allowpausing}}
         <button type="button" class="qtype_recordrtc-stop-button btn btn-secondary osep-smallbutton ms-1 me-0">
             {{#str}}stoprecording, qtype_recordrtc{{/str}}
+        </button>
+        <button type="button" data-pip-launcher hidden disabled
+                class="qtype_recordrtc-pip-launcher btn btn-secondary osep-smallbutton ms-1 me-0">
+            {{#str}}pipopen, qtype_recordrtc{{/str}}
         </button>
     </span>
 </span>

@@ -229,6 +229,8 @@ class qtype_recordrtc_renderer extends qtype_renderer {
             'nearingmaxsize',
             'nearingmaxsize_title',
             'pause',
+            'pipopen',
+            'pipopened',
             'recordagainx',
             'recordingfailed',
             'resume',

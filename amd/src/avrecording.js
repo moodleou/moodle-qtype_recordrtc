@@ -37,6 +37,8 @@ import Log from 'core/log';
 import ModalAlert from 'core/local/modal/alert';
 import Templates from 'core/templates';
 import {composite} from 'qtype_recordrtc/screen_video_compositor';
+import {initPipLauncher, setActiveWidget, refreshPipContent, closePip,
+    updatePipControls, updatePipTimer} from 'qtype_recordrtc/recorder_pip';
 
 /**
  * Verify that the question type can work. If not, show a warning.
@@ -144,6 +146,22 @@ function Recorder(widget, mediaSettings, owner, uploadInfo) {
      */
     let progressBarAnimation;
 
+    /**
+     * @type {object|null} animation object for the cloned PiP progress bar.
+     */
+    let pipProgressBarAnimation = null;
+
+    /**
+     * @type {number} last-known elapsed seconds, so a freshly (re)opened PiP progress bar
+     * can be seeded at the correct position instead of restarting from 0.
+     */
+    let recordingSeconds = 0;
+
+    /**
+     * @type {boolean} guards against concurrent stop requests while a stop is already in progress.
+     */
+    let isStopping = false;
+
     const button = widget.querySelector('button.qtype_recordrtc-main-button');
     const pauseButton = widget.querySelector('.qtype_recordrtc-pause-button button');
     const controlRow = widget.querySelector('.qtype_recordrtc-control-row');
@@ -159,6 +177,29 @@ function Recorder(widget, mediaSettings, owner, uploadInfo) {
     widget.addEventListener('click', handleButtonClick);
     this.uploadMediaToServer = uploadMediaToServer; // Make this method available.
 
+    if (mediaSettings.enableDPIP) {
+        try {
+            initPipLauncher(widget, {
+                performAction: performAction,
+                initProgressBarAnimation: (target) => {
+                    pipProgressBarAnimation = initProgressBarAnimation(target, recordingSeconds);
+                    if (widget.dataset.state === 'paused') {
+                        pipProgressBarAnimation.pause();
+                    } else if (widget.dataset.state === 'recording') {
+                        pipProgressBarAnimation.play();
+                    } else {
+                        pipProgressBarAnimation.pause();
+                    }
+                },
+                onPipClosed: () => {
+                    pipProgressBarAnimation = null;
+                },
+            });
+        } catch (diagError) {
+            Log.debug(diagError.stack);
+        }
+    }
+
     /**
      * Handles clicks on the start/stop and pause buttons.
      *
@@ -169,7 +210,22 @@ function Recorder(widget, mediaSettings, owner, uploadInfo) {
         if (!clickedButton || clickedButton.classList.contains('close')) {
             return; // It's not actually a button click or clicking a button to close the alert message.
         }
+        if (clickedButton.closest('[data-pip-launcher]')) {
+            return; // The PiP launcher never drives the recording-action dispatcher.
+        }
         e.preventDefault();
+        performAction(clickedButton === pauseButton ? 'pauseresume' : 'mainbutton');
+    }
+
+    /**
+     * Perform the recording action appropriate for the widget's current state.
+     *
+     * @param {string} action one of 'mainbutton', 'pauseresume', 'stop'.
+     */
+    function performAction(action) {
+        if (isStopping) {
+            return; // A stop is already in flight for this widget; ignore any other action.
+        }
         switch (widget.dataset.state) {
             case 'new':
             case 'recorded':
@@ -179,20 +235,30 @@ function Recorder(widget, mediaSettings, owner, uploadInfo) {
                 startSaving();
                 break;
             case 'recording':
-                if (clickedButton === pauseButton) {
+                if (action === 'pauseresume') {
                     pause();
                 } else {
                     stopRecording();
                 }
                 break;
             case 'paused':
-                if (clickedButton === pauseButton) {
+                if (action === 'pauseresume') {
                     resume();
                 } else {
                     stopRecording();
                 }
                 break;
         }
+    }
+
+    /**
+     * Clear the in-flight stop guard and re-enable all recorder controls.
+     * Called once a stop has settled, aborted or errored.
+     */
+    function clearStopping() {
+        isStopping = false;
+        enableAllButtons();
+        setActiveWidget(widget, false);
     }
 
     /**
@@ -231,6 +297,9 @@ function Recorder(widget, mediaSettings, owner, uploadInfo) {
 
         // Disable other question buttons when current widget stared recording.
         disableAllButtons();
+        if (mediaSettings.name === 'screen-video') {
+            setActiveWidget(widget, true);
+        }
 
         // Empty the array containing the previously recorded chunks.
         chunks = [];
@@ -439,6 +508,8 @@ function Recorder(widget, mediaSettings, owner, uploadInfo) {
         if (pauseButton) {
             pauseButton.disabled = false;
         }
+        // Re-clone the PiP controls so their enabled state matches the live controls.
+        refreshPipContent(widget);
     }
 
     /**
@@ -455,6 +526,7 @@ function Recorder(widget, mediaSettings, owner, uploadInfo) {
         mediaRecorder.start(1000); // Capture in one-second chunks. Firefox requires that.
 
         widget.dataset.state = 'recording';
+        updatePipControls(widget, 'pause');
         // Initialize and start the animation.
         initProgressBarAnimation();
         progressBarAnimation.play();
@@ -466,6 +538,7 @@ function Recorder(widget, mediaSettings, owner, uploadInfo) {
             controlRow.classList.add('d-flex');
             timeDisplay.classList.remove('hide');
         }
+        setActiveWidget(widget, true);
     }
 
     /**
@@ -479,10 +552,11 @@ function Recorder(widget, mediaSettings, owner, uploadInfo) {
             setButtonLabel(mediaSettings.name === 'screen-video' ? 'startsharescreenvideox' : 'startsharescreen');
             button.blur();
             disposeCaptureSession();
+            clearStopping();
         } else {
             const controlEl = widget.querySelector('.qtype_recordrtc-control-row');
             if (!controlEl.classList.contains('hide')) {
-                controlEl.querySelector('.qtype_recordrtc-stop-button').click();
+                performAction('stop');
             }
         }
         enableAllButtons();
@@ -490,9 +564,12 @@ function Recorder(widget, mediaSettings, owner, uploadInfo) {
 
     /**
      * Function to initialise progress bar animation.
+     *
+     * @param {HTMLElement} target the progress bar element to animate.
+     * @param {number} elapsedSeconds seconds already elapsed, to seed the animation position.
      */
-    function initProgressBarAnimation() {
-        progressBarAnimation = progressBar.animate([
+    function initProgressBarAnimation(target = progressBar, elapsedSeconds = 0) {
+        const animation = target => target.animate([
             {clipPath: 'inset(0 0 0 0%)'},
             {clipPath: 'inset(0 0 0 100%)'},
         ], {
@@ -500,6 +577,12 @@ function Recorder(widget, mediaSettings, owner, uploadInfo) {
             fill: 'forwards',
             delay: 0,
         });
+        const progressAnimation = animation(target);
+        if (target === progressBar) {
+            progressBarAnimation = progressAnimation;
+        }
+        progressAnimation.currentTime = elapsedSeconds * 1000;
+        return progressAnimation;
     }
 
     /**
@@ -545,6 +628,7 @@ function Recorder(widget, mediaSettings, owner, uploadInfo) {
         // Stop the count-down timer.
         stopCountdownTimer();
         setPauseButtonLabel('resume');
+        updatePipControls(widget, 'resume');
         mediaRecorder.pause();
         widget.dataset.state = 'paused';
         // Pause animate.
@@ -559,6 +643,7 @@ function Recorder(widget, mediaSettings, owner, uploadInfo) {
         resumeCountdownTimer();
         widget.dataset.state = 'recording';
         setPauseButtonLabel('pause');
+        updatePipControls(widget, 'pause');
         mediaRecorder.resume();
         // Resume animate.
         toggleProgressbarState();
@@ -568,6 +653,12 @@ function Recorder(widget, mediaSettings, owner, uploadInfo) {
      * Start recording (because the button was clicked or because we have reached a limit).
      */
     function stopRecording() {
+        if (isStopping) {
+            return; // A stop is already in flight; never re-enter it.
+        }
+        isStopping = true;
+        closePip(widget);
+
         // Disable the button while things change.
         button.disabled = true;
 
@@ -579,11 +670,13 @@ function Recorder(widget, mediaSettings, owner, uploadInfo) {
         button.classList.add('btn-outline-danger');
         if (pauseButton) {
             setPauseButtonLabel('pause');
+            updatePipControls(widget, 'pause', false);
             pauseButton.parentElement.classList.add('hide');
         }
 
         // Stop animate.
         progressBarAnimation.cancel();
+        pipProgressBarAnimation?.cancel();
 
         // Ask the recording to stop.
         mediaRecorder.stop();
@@ -640,8 +733,10 @@ function Recorder(widget, mediaSettings, owner, uploadInfo) {
             if (chunks.length > 0) {
                 owner.notifyRecordingComplete(recorder);
             }
+            clearStopping();
             return true;
         }).catch(() => {
+            clearStopping();
             return false;
         });
     }
@@ -723,7 +818,7 @@ function Recorder(widget, mediaSettings, owner, uploadInfo) {
         const stringName = 'gum' + error.name.replace('Error', '').toLowerCase();
 
         owner.showAlert(stringName);
-        enableAllButtons();
+        clearStopping();
     }
 
     /**
@@ -795,12 +890,14 @@ function Recorder(widget, mediaSettings, owner, uploadInfo) {
      * secondsRemaining will decrease from 60 to 0.
      */
     function setLabelForTimer(secondsStart, secondsRemaining) {
+        recordingSeconds = secondsStart;
         // Set time label for timer back.
         backTimeEnd.innerText = getTimeLabelForTimer(secondsRemaining);
         backtimeStart.innerText = getTimeLabelForTimer(secondsStart);
         // Set time label for timer front.
         frontTimeEnd.innerText = getTimeLabelForTimer(secondsRemaining);
         fronttimeStart.innerText = getTimeLabelForTimer(secondsStart);
+        updatePipTimer(widget, getTimeLabelForTimer(secondsStart), getTimeLabelForTimer(secondsRemaining));
     }
 
     /**
@@ -1118,6 +1215,9 @@ function Recorder(widget, mediaSettings, owner, uploadInfo) {
     function disableOrEnableButtons(enabled = false) {
         document.querySelectorAll('.que.recordrtc').forEach(record => {
             record.querySelectorAll('button, input[type=submit], input[type=button]').forEach(button => {
+                if (button.hasAttribute('data-pip-launcher')) {
+                    return; // The PiP launcher's own registry (recorder_pip.js) owns its enabled state.
+                }
                 button.disabled = !enabled;
             });
         });
@@ -1130,8 +1230,10 @@ function Recorder(widget, mediaSettings, owner, uploadInfo) {
         const animationState = progressBarAnimation.playState || 'running';
         if (animationState === 'running') {
             progressBarAnimation.pause();
+            pipProgressBarAnimation?.pause();
         } else {
             progressBarAnimation.play();
+            pipProgressBarAnimation?.play();
         }
     }
 
@@ -1151,6 +1253,7 @@ function Recorder(widget, mediaSettings, owner, uploadInfo) {
  */
 function AudioSettings(bitRate) {
     this.name = 'audio';
+    this.enableDPIP = false;
     this.bitRate = parseInt(bitRate, 10);
     this.mediaConstraints = {
         audio: true
@@ -1171,6 +1274,7 @@ function AudioSettings(bitRate) {
  */
 function VideoSettings(bitRate, width, height) {
     this.name = 'video';
+    this.enableDPIP = false;
     this.bitRate = parseInt(bitRate, 10);
     this.width = parseInt(width, 10);
     this.height = parseInt(height, 10);
@@ -1198,6 +1302,7 @@ function VideoSettings(bitRate, width, height) {
  */
 function ScreenSettings(bitRate, width, height) {
     this.name = 'screen';
+    this.enableDPIP = true;
     this.bitRate = parseInt(bitRate, 10);
     this.width = parseInt(width, 10);
     this.height = parseInt(height, 10);
