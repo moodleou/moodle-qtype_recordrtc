@@ -18,6 +18,9 @@
  *
  * Only Chromium browsers with documentPictureInPicture support expose a launcher.
  *
+ * Browsers only let a top-level page open a PiP window, so a question embedded in an iframe
+ * (for example by filter_embedquestion) asks the same-origin top-level page to open it.
+ *
  * @module    qtype_recordrtc/recorder_pip
  * @copyright 2025 The Open University
  * @license   http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
@@ -25,8 +28,6 @@
 
 import Log from 'core/log';
 import {getString} from 'core/str';
-
-/* global documentPictureInPicture */
 
 /**
  * Registered display-capture widgets keyed by their DOM node.
@@ -45,10 +46,25 @@ let activeWidget = null;
 const openPips = new Map();
 
 /**
- * @return {boolean} whether this browser supports the Document Picture-in-Picture API.
+ * Get the Document Picture-in-Picture API of the top-level page.
+ *
+ * @return {Object|null} the top-level page's documentPictureInPicture, or null if the browser does
+ *      not support it or the top-level page is on another origin.
+ */
+function getPipApi() {
+    try {
+        return window.top.documentPictureInPicture ?? null;
+    } catch (error) {
+        // Reading a property of a cross-origin top-level window throws a SecurityError.
+        return null;
+    }
+}
+
+/**
+ * @return {boolean} whether a Picture-in-Picture window can be opened from this page.
  */
 function isSupported() {
-    return typeof documentPictureInPicture !== 'undefined';
+    return getPipApi() !== null;
 }
 
 /**
@@ -229,7 +245,7 @@ function requestPip(widget) {
         return;
     }
 
-    documentPictureInPicture.requestWindow({
+    getPipApi().requestWindow({
         width: 384,
         height: 80,
         preferInitialWindowPlacement: true,
@@ -263,6 +279,16 @@ function requestPip(widget) {
             Log.debug(error);
         });
 }
+
+/**
+ * Close every PiP window this page opened. A PiP window opened for an embedded question belongs to
+ * the top-level page, so it would outlive the question's iframe when that reloads or navigates.
+ */
+function closeAllPips() {
+    [...openPips.keys()].forEach(closePip);
+}
+
+window.addEventListener('pagehide', closeAllPips);
 
 /**
  * Register a display-capture widget's PiP launcher buttons.
