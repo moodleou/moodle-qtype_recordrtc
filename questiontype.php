@@ -38,7 +38,6 @@ require_once($CFG->dirroot . '/question/type/recordrtc/question.php');
  * @license   http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class qtype_recordrtc extends question_type {
-
     /** @var int default recording time limit in seconds. */
     const DEFAULT_TIMELIMIT = 30;
 
@@ -108,8 +107,11 @@ class qtype_recordrtc extends question_type {
         $widgets = $this->get_widget_placeholders($fromform->questiontext);
 
         $context = $fromform->context;
-        $oldanswers = $DB->get_records('question_answers',
-                ['question' => $fromform->id], 'id ASC');
+        $oldanswers = $DB->get_records(
+            'question_answers',
+            ['question' => $fromform->id],
+            'id ASC'
+        );
 
         // Insert all the new answers.
         foreach ($widgets as $widget) {
@@ -135,8 +137,13 @@ class qtype_recordrtc extends question_type {
             }
 
             $answer->answer = $widget->name;
-            $answer->feedback = $this->import_or_save_files($fromform->{$fieldname},
-                    $context, 'question', 'answerfeedback', $answer->id);
+            $answer->feedback = $this->import_or_save_files(
+                $fromform->{$fieldname},
+                $context,
+                'question',
+                'answerfeedback',
+                $answer->id
+            );
             $answer->feedbackformat = $fromform->{$fieldname}['format'];
             $DB->update_record('question_answers', $answer);
         }
@@ -156,14 +163,19 @@ class qtype_recordrtc extends question_type {
         // Work out which widget placeholders we have.
         if ($questiondata->options->mediatype == self::MEDIA_TYPE_CUSTOM_AV) {
             $question->widgets = $this->get_widget_placeholders(
-                    $questiondata->questiontext, $questiondata->options->timelimitinseconds);
+                $questiondata->questiontext,
+                $questiondata->options->timelimitinseconds
+            );
         } else {
             $question->widgets = [];
         }
         if (empty($question->widgets)) {
             // There was no recorder in the question text. Add a default one.
-            $widget = new widget_info('recording', $questiondata->options->mediatype,
-                    $questiondata->options->timelimitinseconds);
+            $widget = new widget_info(
+                'recording',
+                $questiondata->options->mediatype,
+                $questiondata->options->timelimitinseconds
+            );
             $question->questiontext .= html_writer::div($widget->placeholder);
             $question->widgets = [$widget->name => $widget];
         }
@@ -205,8 +217,11 @@ class qtype_recordrtc extends question_type {
         $qo->qtype = $questiontype;
 
         $qo->mediatype = $format->getpath($data, ['#', 'mediatype', 0, '#'], self::MEDIA_TYPE_AUDIO);
-        $qo->timelimitinseconds = $format->getpath($data, ['#', 'timelimitinseconds', 0, '#'],
-                get_config('qtype_recordrtc', 'audiotimelimit'));
+        $qo->timelimitinseconds = $format->getpath(
+            $data,
+            ['#', 'timelimitinseconds', 0, '#'],
+            get_config('qtype_recordrtc', 'audiotimelimit')
+        );
         $qo->allowpausing = $format->getpath($data, ['#', 'allowpausing', 0, '#'], 0);
         $qo->canselfrate = $format->getpath($data, ['#', 'canselfrate', 0, '#'], 0);
         $qo->canselfcomment = $format->getpath($data, ['#', 'canselfcomment', 0, '#'], 0);
@@ -256,8 +271,11 @@ class qtype_recordrtc extends question_type {
         ];
         if (in_array($mediatype, $singlewidgettypes)) {
             if ($placeholders) {
-                return [get_string('err_placeholdernotallowed', 'qtype_recordrtc',
-                    get_string($mediatype, 'qtype_recordrtc')), ''];
+                return [get_string(
+                    'err_placeholdernotallowed',
+                    'qtype_recordrtc',
+                    get_string($mediatype, 'qtype_recordrtc')
+                ), ''];
             } else {
                 return ['', ''];
             }
@@ -289,7 +307,6 @@ class qtype_recordrtc extends question_type {
                 $widgetname = $fixedwidgetname;
                 $placeholders[$key] = $fixedplaceholder;
                 $wasfixed = true;
-
             } else if ($widgetname === '' || $widgetname === '-' || $widgetname === '_') {
                 $a->text = $widgetname;
                 $allplacehodlerproblems[] = get_string('err_placeholdertitle', 'qtype_recordrtc', $a);
@@ -341,10 +358,8 @@ class qtype_recordrtc extends question_type {
             $duration = widget_info::duration_to_seconds($dur);
             if ($duration <= 0) {
                 $allplacehodlerproblems[] = get_string('err_zeroornegativetimelimit', 'qtype_recordrtc', $dur);
-
             } else if ($widgettypes[$key] === self::MEDIA_TYPE_AUDIO && $duration > $audiotimelimit) {
                 $allplacehodlerproblems[] = get_string('err_audiotimelimit', 'qtype_recordrtc', $audiotimelimit);
-
             } else if ($widgettypes[$key] === self::MEDIA_TYPE_VIDEO && $duration > $videotimelimit) {
                 $allplacehodlerproblems[] = get_string('err_videotimelimit', 'qtype_recordrtc', $videotimelimit);
             } else if (in_array($widgettypes[$key], $screenwidgettypes) && $duration > $screentimelimit) {

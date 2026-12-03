@@ -24,12 +24,10 @@
 
 use qtype_recordrtc\widget_info;
 
-
 /**
  * Test helper class for the record audio, video and screen question type.
  */
 class qtype_recordrtc_test_helper extends question_test_helper {
-
     /**
      * Get template name.
      *
@@ -422,7 +420,10 @@ class qtype_recordrtc_test_helper extends question_test_helper {
      * @return question_file_saver a question_file_saver that contains the given amount of dummy files, for use in testing.
      */
     public static function make_recordings_saver(array $fixturefiles): question_file_saver {
-        return new question_file_saver(self::make_recordings_in_draft_area($fixturefiles),
-            'question', 'response_recording');
+        return new question_file_saver(
+            self::make_recordings_in_draft_area($fixturefiles),
+            'question',
+            'response_recording'
+        );
     }
 }

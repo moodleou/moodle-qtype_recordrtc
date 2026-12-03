@@ -37,7 +37,6 @@ require_once($CFG->dirroot . '/question/format/xml/format.php');
  * @covers    \qtype_recordrtc
  */
 final class questiontype_test extends \question_testcase {
-
     /** @var qtype_recordrtc $qtype an instance of the question type class. */
     protected $qtype;
 
@@ -146,9 +145,12 @@ final class questiontype_test extends \question_testcase {
             ],
             'too_long' => [
                 'Say something: [[this-is-a-long-placeholder-title-more-than-32-chars:audio]]',
-                get_string('err_placeholdertitlelength', 'qtype_recordrtc',
-                        ['text' => 'this-is-a-long-placeholder-title-more-than-32-chars',
-                                'maxlength' => qtype_recordrtc::MAX_WIDGET_NAME_LENGTH]) .
+                get_string(
+                    'err_placeholdertitlelength',
+                    'qtype_recordrtc',
+                    ['text' => 'this-is-a-long-placeholder-title-more-than-32-chars',
+                    'maxlength' => qtype_recordrtc::MAX_WIDGET_NAME_LENGTH]
+                ) .
                 '<br>' . $formatmessage,
             ],
             'unknown_media_type' => [
@@ -205,8 +207,11 @@ final class questiontype_test extends \question_testcase {
      * @param string $expectederrors the expected error messages.
      * @param string $expectedfixedquestiontext the expected fixed question text (default empty).
      */
-    public function test_validate_widget_placeholders(string $questiontext, string $expectederrors,
-            string $expectedfixedquestiontext = ''): void {
+    public function test_validate_widget_placeholders(
+        string $questiontext,
+        string $expectederrors,
+        string $expectedfixedquestiontext = ''
+    ): void {
 
         [$errors, $fixedquestiontext] = $this->qtype->validate_widget_placeholders($questiontext, 'customav');
 
@@ -218,8 +223,11 @@ final class questiontype_test extends \question_testcase {
 
         // Placeholder(s) provided within the question text with mediatype set to 'audio'.
         $questiontext = 'Record the answers by saying your name [[name:audio]], share screen [[name2:screen]]';
-        $expected = get_string('err_placeholdernotallowed', 'qtype_recordrtc',
-            get_string('audio', 'qtype_recordrtc'));
+        $expected = get_string(
+            'err_placeholdernotallowed',
+            'qtype_recordrtc',
+            get_string('audio', 'qtype_recordrtc')
+        );
         [$errors, $fixedquestiontext] = $this->qtype->validate_widget_placeholders($questiontext, 'audio');
         $this->assertEquals($expected, $errors);
         $this->assertEquals('', $fixedquestiontext);

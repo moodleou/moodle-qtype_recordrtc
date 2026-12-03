@@ -26,7 +26,6 @@ use renderer_base;
  * @license   http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class screen_recorder extends video_recorder {
-
     /**
      * Helper get screen video size config.
      *

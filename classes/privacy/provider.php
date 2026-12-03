@@ -38,7 +38,6 @@ class provider implements
     // We need to return default options that have been set a user preferences.
     \core_privacy\local\metadata\provider,
     \core_privacy\local\request\user_preference_provider {
-
     /**
      * Returns meta data about this system.
      *
@@ -70,33 +69,53 @@ class provider implements
         $preference = get_user_preferences('qtype_recordrtc_mediatype', null, $userid);
         if (null !== $preference) {
             $desc = get_string('privacy:preference:mediatype', 'qtype_recordrtc');
-            writer::export_user_preference('qtype_recordrtc', 'mediatype',
-                    get_string($preference, 'qtype_recordrtc'), $desc);
+            writer::export_user_preference(
+                'qtype_recordrtc',
+                'mediatype',
+                get_string($preference, 'qtype_recordrtc'),
+                $desc
+            );
         }
 
         $preference = get_user_preferences('qtype_recordrtc_timelimitinseconds', null, $userid);
         if (null !== $preference) {
             $desc = get_string('privacy:preference:timelimitinseconds', 'qtype_recordrtc');
-            writer::export_user_preference('qtype_recordrtc', 'timelimitinseconds',
-                    self::get_number_with_unit($preference), $desc);
+            writer::export_user_preference(
+                'qtype_recordrtc',
+                'timelimitinseconds',
+                self::get_number_with_unit($preference),
+                $desc
+            );
         }
         $preference = get_user_preferences('qtype_recordrtc_pausing', null, $userid);
         if (null !== $preference) {
             $desc = get_string('privacy:preference:allowpausing', 'qtype_recordrtc');
-            writer::export_user_preference('qtype_recordrtc', 'allowpausing',
-                    get_string($preference, 'qtype_recordrtc'), $desc);
+            writer::export_user_preference(
+                'qtype_recordrtc',
+                'allowpausing',
+                get_string($preference, 'qtype_recordrtc'),
+                $desc
+            );
         }
         $preference = get_user_preferences('qtype_recordrtc_canselfrate', null, $userid);
         if (null !== $preference) {
             $desc = get_string('privacy:preference:canselfrate', 'qtype_recordrtc');
-            writer::export_user_preference('qtype_recordrtc', 'canselfrate',
-                    get_string($preference, 'qtype_recordrtc'), $desc);
+            writer::export_user_preference(
+                'qtype_recordrtc',
+                'canselfrate',
+                get_string($preference, 'qtype_recordrtc'),
+                $desc
+            );
         }
         $preference = get_user_preferences('qtype_recordrtc_canselfcomment', null, $userid);
         if (null !== $preference) {
             $desc = get_string('privacy:preference:canselfcomment', 'qtype_recordrtc');
-            writer::export_user_preference('qtype_recordrtc', 'canselfcomment',
-                    get_string($preference, 'qtype_recordrtc'), $desc);
+            writer::export_user_preference(
+                'qtype_recordrtc',
+                'canselfcomment',
+                get_string($preference, 'qtype_recordrtc'),
+                $desc
+            );
         }
     }
 

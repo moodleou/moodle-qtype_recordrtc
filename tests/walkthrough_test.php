@@ -33,7 +33,6 @@ require_once($CFG->dirroot . '/question/engine/tests/helpers.php');
  * @covers    \qtype_recordrtc_question
  */
 final class walkthrough_test extends \qbehaviour_walkthrough_test_base {
-
     /**
      * Helper to get the qa of the qusetion being attempted.
      *
@@ -51,11 +50,16 @@ final class walkthrough_test extends \qbehaviour_walkthrough_test_base {
      * @return array response data that would need to be passed to $this->process_submission().
      */
     protected function store_submission_file(
-            string $fixturefile, string $filename = 'recording.ogg'): array {
+        string $fixturefile,
+        string $filename = 'recording.ogg'
+    ): array {
         $response = $this->setup_empty_submission_fileares();
         qtype_recordrtc_test_helper::clear_draft_area($response['recording']);
         qtype_recordrtc_test_helper::add_recording_to_draft_area(
-                $response['recording'], $fixturefile, $filename);
+            $response['recording'],
+            $fixturefile,
+            $filename
+        );
         return $response;
     }
 
@@ -70,7 +74,10 @@ final class walkthrough_test extends \qbehaviour_walkthrough_test_base {
         qtype_recordrtc_test_helper::clear_draft_area($response['recording']);
         foreach ($fixturefiles as $filename => $fixturefile) {
             qtype_recordrtc_test_helper::add_recording_to_draft_area(
-                    $response['recording'], $fixturefile, $filename);
+                $response['recording'],
+                $fixturefile,
+                $filename
+            );
         }
         return $response;
     }
@@ -82,8 +89,10 @@ final class walkthrough_test extends \qbehaviour_walkthrough_test_base {
      */
     protected function setup_empty_submission_fileares(): array {
         $this->render();
-        if (!preg_match('/name="' . preg_quote($this->get_qa()->get_qt_field_name('recording')) .
-                '" value="(\d+)"/', $this->currentoutput, $matches)) {
+        if (
+            !preg_match('/name="' . preg_quote($this->get_qa()->get_qt_field_name('recording')) .
+                '" value="(\d+)"/', $this->currentoutput, $matches)
+        ) {
             throw new \coding_exception('Draft item id not found.');
         }
         return ['recording' => $matches[1]];
@@ -154,8 +163,10 @@ final class walkthrough_test extends \qbehaviour_walkthrough_test_base {
         $oldqa = $this->get_question_attempt();
 
         $q = \question_bank::load_question($question->id);
-        $this->quba = \question_engine::make_questions_usage_by_activity('unit_test',
-                \context_system::instance());
+        $this->quba = \question_engine::make_questions_usage_by_activity(
+            'unit_test',
+            \context_system::instance()
+        );
         $this->quba->set_preferred_behaviour('deferredfeedback');
         $this->slot = $this->quba->add_question($q, 1);
         $this->quba->start_question_based_on($this->slot, $oldqa);
@@ -286,8 +297,10 @@ final class walkthrough_test extends \qbehaviour_walkthrough_test_base {
         $coursecontext = \context_course::instance($course->id);
 
         // Create a glossary.
-        $glossary = $this->getDataGenerator()->create_module('glossary',
-                ['course' => $course->id, 'mainglossary' => 1]);
+        $glossary = $this->getDataGenerator()->create_module(
+            'glossary',
+            ['course' => $course->id, 'mainglossary' => 1]
+        );
 
         // Create two entries with ampersands and one normal entry.
         /** @var \mod_glossary_generator $generator */

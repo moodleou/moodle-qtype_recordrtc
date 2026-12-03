@@ -42,7 +42,7 @@ Feature: Files embedded in Record audio/video question feedback survive a cross-
     And I am on the "Course 1" "core_question > course question bank" page
     And I apply question bank filter "Category" with value "Test questions"
     And I click on "RecordRTC-001" "checkbox"
-    And I click on "With selected" "button"
+    And I open the question bank bulk actions menu if present
     And I click on "move" "button"
     And I open the autocomplete suggestions list in the ".search-banks" "css_element"
     And I click on "C2 - Question bank 2" item in the autocomplete list

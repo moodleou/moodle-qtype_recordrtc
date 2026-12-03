@@ -25,39 +25,65 @@
 defined('MOODLE_INTERNAL') || die();
 
 if ($ADMIN->fulltree) {
+    // Default settings for audio.
+    $settings->add(new admin_setting_heading(
+        'audiovideoheading',
+        get_string('optionsforaudioandvideo', 'qtype_recordrtc'),
+        ''
+    ));
 
     // Default settings for audio.
-    $settings->add(new admin_setting_heading('audiovideoheading',
-        get_string('optionsforaudioandvideo', 'qtype_recordrtc'), ''));
-
-    // Default settings for audio.
-    $settings->add(new admin_setting_heading('audiooptionsheading',
-        get_string('optionsforaudio', 'qtype_recordrtc'), ''));
+    $settings->add(new admin_setting_heading(
+        'audiooptionsheading',
+        get_string('optionsforaudio', 'qtype_recordrtc'),
+        ''
+    ));
 
     // Recording time limit.
-    $settings->add(new admin_setting_configduration('qtype_recordrtc/audiotimelimit',
-            get_string('audiotimelimit', 'qtype_recordrtc'), get_string('audiotimelimit_desc', 'qtype_recordrtc'),
-            600, 60));
+    $settings->add(new admin_setting_configduration(
+        'qtype_recordrtc/audiotimelimit',
+        get_string('audiotimelimit', 'qtype_recordrtc'),
+        get_string('audiotimelimit_desc', 'qtype_recordrtc'),
+        600,
+        60
+    ));
 
     // Audio bitrate.
-    $settings->add(new admin_setting_configtext('qtype_recordrtc/audiobitrate',
-        get_string('audiobitrate', 'qtype_recordrtc'), get_string('audiobitrate_desc', 'qtype_recordrtc'),
-        128000, PARAM_INT, 8));
+    $settings->add(new admin_setting_configtext(
+        'qtype_recordrtc/audiobitrate',
+        get_string('audiobitrate', 'qtype_recordrtc'),
+        get_string('audiobitrate_desc', 'qtype_recordrtc'),
+        128000,
+        PARAM_INT,
+        8
+    ));
 
 
     // Default settings for video.
-    $settings->add(new admin_setting_heading('videooptionsheading',
-        get_string('optionsforvideo', 'qtype_recordrtc'), ''));
+    $settings->add(new admin_setting_heading(
+        'videooptionsheading',
+        get_string('optionsforvideo', 'qtype_recordrtc'),
+        ''
+    ));
 
     // Recording time limit for video.
-    $settings->add(new admin_setting_configduration('qtype_recordrtc/videotimelimit',
-            get_string('videotimelimit', 'qtype_recordrtc'), get_string('videotimelimit_desc', 'qtype_recordrtc'),
-            300, 60));
+    $settings->add(new admin_setting_configduration(
+        'qtype_recordrtc/videotimelimit',
+        get_string('videotimelimit', 'qtype_recordrtc'),
+        get_string('videotimelimit_desc', 'qtype_recordrtc'),
+        300,
+        60
+    ));
 
     // Video bitrate.
-    $settings->add(new admin_setting_configtext('qtype_recordrtc/videobitrate',
-        get_string('videobitrate', 'qtype_recordrtc'), get_string('videobitrate_desc', 'qtype_recordrtc'),
-        2500000, PARAM_INT, 8));
+    $settings->add(new admin_setting_configtext(
+        'qtype_recordrtc/videobitrate',
+        get_string('videobitrate', 'qtype_recordrtc'),
+        get_string('videobitrate_desc', 'qtype_recordrtc'),
+        2500000,
+        PARAM_INT,
+        8
+    ));
 
     // Video size settings.
     // Number of items to display in a box.
@@ -77,23 +103,39 @@ if ($ADMIN->fulltree) {
         '1280,720' => '1280 x 720 (16:9)',
         '1024,768' => '1024 x 768 (4:3)',
     ];
-    $settings->add(new admin_setting_configselect('qtype_recordrtc/videosize',
+    $settings->add(new admin_setting_configselect(
+        'qtype_recordrtc/videosize',
         get_string('videosize', 'qtype_recordrtc'),
-        get_string('videosize_desc', 'qtype_recordrtc'), '320,180', $options));
+        get_string('videosize_desc', 'qtype_recordrtc'),
+        '320,180',
+        $options
+    ));
 
     // Default settings for screen record output.
-    $settings->add(new admin_setting_heading('screenoptionsheading',
-        get_string('optionsforscreen', 'qtype_recordrtc'), ''));
+    $settings->add(new admin_setting_heading(
+        'screenoptionsheading',
+        get_string('optionsforscreen', 'qtype_recordrtc'),
+        ''
+    ));
 
     // Recording time limit for screen.
-    $settings->add(new admin_setting_configduration('qtype_recordrtc/screentimelimit',
-        get_string('screentimelimit', 'qtype_recordrtc'), get_string('screentimelimit_desc', 'qtype_recordrtc'),
-        300, 60));
+    $settings->add(new admin_setting_configduration(
+        'qtype_recordrtc/screentimelimit',
+        get_string('screentimelimit', 'qtype_recordrtc'),
+        get_string('screentimelimit_desc', 'qtype_recordrtc'),
+        300,
+        60
+    ));
 
     // Screen output bitrate.
-    $settings->add(new admin_setting_configtext('qtype_recordrtc/screenbitrate',
-        get_string('screenbitrate', 'qtype_recordrtc'), get_string('screenbitrate_desc', 'qtype_recordrtc'),
-        2500000, PARAM_INT, 8));
+    $settings->add(new admin_setting_configtext(
+        'qtype_recordrtc/screenbitrate',
+        get_string('screenbitrate', 'qtype_recordrtc'),
+        get_string('screenbitrate_desc', 'qtype_recordrtc'),
+        2500000,
+        PARAM_INT,
+        8
+    ));
 
     // Screen output settings.
     // Number of items to display in a box.
@@ -101,7 +143,11 @@ if ($ADMIN->fulltree) {
         '1280,720' => '1280 x 720 (16:9)',
         '1920,1080' => '1920 x 1080 (16:9)',
     ];
-    $settings->add(new admin_setting_configselect('qtype_recordrtc/screensize',
+    $settings->add(new admin_setting_configselect(
+        'qtype_recordrtc/screensize',
         get_string('screensize', 'qtype_recordrtc'),
-        get_string('screensize_desc', 'qtype_recordrtc'), '1280,720', $options));
+        get_string('screensize_desc', 'qtype_recordrtc'),
+        '1280,720',
+        $options
+    ));
 }

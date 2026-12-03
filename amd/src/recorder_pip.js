@@ -351,6 +351,7 @@ function updatePipAnnouncement(widget, text) {
         getString(text, 'qtype_recordrtc')
             .then(str => {
                 handle.liveRegion.textContent = str;
+                return str;
             })
             .catch(Log.debug);
         return true;
@@ -371,6 +372,7 @@ function updatePipControls(widget, langString, visible = true) {
         getString(langString, 'qtype_recordrtc')
             .then(str => {
                 handle.pauseButton.innerText = str;
+                return str;
             })
             .catch(Log.debug);
         handle.pauseButton.parentElement.classList.toggle('hide', !visible);

@@ -34,7 +34,6 @@ require_once($CFG->dirroot . '/question/type/recordrtc/question.php');
  * @covers    \qtype_recordrtc\widget_info
  */
 final class widget_info_test extends \advanced_testcase {
-
     /**
      * Data provider for test_convert_duration_to_seconds.
      *

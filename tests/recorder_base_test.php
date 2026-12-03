@@ -25,7 +25,6 @@ namespace qtype_recordrtc;
  * @covers    \qtype_recordrtc\privacy\recorder_base
  */
 final class recorder_base_test extends \advanced_testcase {
-
     /**
      * Data provider for test_convert_duration_to_seconds.
      *

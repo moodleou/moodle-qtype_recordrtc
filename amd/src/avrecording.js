@@ -107,7 +107,9 @@ function Recorder(widget, mediaSettings, owner, uploadInfo) {
      * @type {Function} idempotent teardown for the current capture attempt (source streams,
      * and for screen-video, the compositor). Reset to a no-op at the start of each startRecording().
      */
-    let disposeCaptureSession = function() {};
+    let disposeCaptureSession = function() {
+        // No capture session to dispose.
+    };
 
     /**
      * @type {MediaRecorder} the recorder that is capturing stream.
@@ -307,7 +309,9 @@ function Recorder(widget, mediaSettings, owner, uploadInfo) {
 
         // Start each new attempt with a clean slate: whatever the previous attempt (if any)
         // set this to has already run (see the callers of disposeCaptureSession()).
-        disposeCaptureSession = function() {};
+        disposeCaptureSession = function() {
+            // No capture session to dispose.
+        };
 
         // Screen + webcam video: composited capture.
         if (mediaSettings.name === 'screen-video') {
@@ -422,48 +426,45 @@ function Recorder(widget, mediaSettings, owner, uploadInfo) {
      * even chosen a screen/window/tab to share is a confusing sequence for the user, and because
      * a screen-share refusal should not leave a live camera stream open.
      */
-    function startScreenVideoCapture() {
-        navigator.mediaDevices.getDisplayMedia(mediaSettings.mediaConstraints)
-            .then(function(screenStream) {
-                screenStream.getVideoTracks()[0].addEventListener('ended', handleStopSharing);
+    async function startScreenVideoCapture() {
+        try {
+            const screenStream = await navigator.mediaDevices.getDisplayMedia(mediaSettings.mediaConstraints);
+            screenStream.getVideoTracks()[0].addEventListener('ended', handleStopSharing);
 
-                return Promise.allSettled([
-                    navigator.mediaDevices.getUserMedia(mediaSettings.cameraConstraints),
-                    navigator.mediaDevices.getUserMedia({audio: true}),
-                ]).then(function(results) {
-                    const [cameraResult, micResult] = results;
+            const [cameraResult, micResult] = await Promise.allSettled([
+                navigator.mediaDevices.getUserMedia(mediaSettings.cameraConstraints),
+                navigator.mediaDevices.getUserMedia({audio: true}),
+            ]);
 
-                    if (cameraResult.status !== 'fulfilled') {
-                        // Without the camera there is nothing to composite. Dispose the screen too.
-                        screenStream.getTracks().forEach(track => track.stop());
-                        throw cameraResult.reason;
-                    }
-                    const cameraStream = cameraResult.value;
-                    const micStream = micResult.status === 'fulfilled' ? micResult.value : null;
-                    if (micResult.status !== 'fulfilled') {
-                        Log.debug("Could not capture microphone. Continuing without. Reason: " + micResult.reason);
-                    }
+            if (cameraResult.status !== 'fulfilled') {
+                // Without the camera there is nothing to composite. Dispose the screen too.
+                screenStream.getTracks().forEach(track => track.stop());
+                throw cameraResult.reason;
+            }
+            const cameraStream = cameraResult.value;
+            const micStream = micResult.status === 'fulfilled' ? micResult.value : null;
+            if (micResult.status !== 'fulfilled') {
+                Log.debug("Could not capture microphone. Continuing without. Reason: " + micResult.reason);
+            }
 
-                    return composite(screenStream, cameraStream, micStream, {
-                        width: mediaSettings.width,
-                        height: mediaSettings.height,
-                    }).then(function(result) {
-                        disposeCaptureSession = makeDisposer(
-                            [screenStream, cameraStream, micStream],
-                            result.stop
-                        );
-                        handleCaptureStarting(result.stream);
-                    }).catch(function(error) {
-                        screenStream.getTracks().forEach(track => track.stop());
-                        cameraStream.getTracks().forEach(track => track.stop());
-                        if (micStream) {
-                            micStream.getTracks().forEach(track => track.stop());
-                        }
-                        throw error;
-                    });
+            try {
+                const result = await composite(screenStream, cameraStream, micStream, {
+                    width: mediaSettings.width,
+                    height: mediaSettings.height,
                 });
-            })
-            .catch(handleCaptureFailed);
+                disposeCaptureSession = makeDisposer([screenStream, cameraStream, micStream], result.stop);
+                handleCaptureStarting(result.stream);
+            } catch (error) {
+                screenStream.getTracks().forEach(track => track.stop());
+                cameraStream.getTracks().forEach(track => track.stop());
+                if (micStream) {
+                    micStream.getTracks().forEach(track => track.stop());
+                }
+                throw error;
+            }
+        } catch (error) {
+            handleCaptureFailed(error);
+        }
     }
 
     /**

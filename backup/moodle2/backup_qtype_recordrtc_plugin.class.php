@@ -22,7 +22,6 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class backup_qtype_recordrtc_plugin extends backup_qtype_plugin {
-
     /**
      * Returns the qtype information to attach to question element
      *
@@ -42,15 +41,20 @@ class backup_qtype_recordrtc_plugin extends backup_qtype_plugin {
         $this->add_question_question_answers($pluginwrapper);
 
         // Now create the qtype own structures.
-        $recordrtc = new backup_nested_element('recordrtc', ['id'],
-                ['mediatype', 'timelimitinseconds', 'allowpausing', 'canselfrate', 'canselfcomment']);
+        $recordrtc = new backup_nested_element(
+            'recordrtc',
+            ['id'],
+            ['mediatype', 'timelimitinseconds', 'allowpausing', 'canselfrate', 'canselfcomment']
+        );
 
         // Now the own qtype tree.
         $pluginwrapper->add_child($recordrtc);
 
         // Set source to populate the data.
-        $recordrtc->set_source_table('qtype_recordrtc_options',
-            ['questionid' => backup::VAR_PARENTID]);
+        $recordrtc->set_source_table(
+            'qtype_recordrtc_options',
+            ['questionid' => backup::VAR_PARENTID]
+        );
 
         // Don't need to annotate ids nor files.
 

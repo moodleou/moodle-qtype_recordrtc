@@ -34,7 +34,6 @@ function xmldb_qtype_recordrtc_upgrade(int $oldversion): bool {
     $dbman = $DB->get_manager();
 
     if ($oldversion < 2020012100) {
-
         // Define table qtype_recordrtc_options to be created.
         $table = new xmldb_table('qtype_recordrtc_options');
 
@@ -58,7 +57,6 @@ function xmldb_qtype_recordrtc_upgrade(int $oldversion): bool {
     }
 
     if ($oldversion < 2020012200) {
-
         // Changing type of field mediatype on table qtype_recordrtc_options to char.
         $table = new xmldb_table('qtype_recordrtc_options');
         $field = new xmldb_field('mediatype', XMLDB_TYPE_CHAR, '8', null, XMLDB_NOTNULL, null, 'audio', 'questionid');
@@ -71,7 +69,6 @@ function xmldb_qtype_recordrtc_upgrade(int $oldversion): bool {
     }
 
     if ($oldversion < 2020012201) {
-
         // Changing the default of field mediatype on table qtype_recordrtc_options to audio.
         $table = new xmldb_table('qtype_recordrtc_options');
         $field = new xmldb_field('mediatype', XMLDB_TYPE_CHAR, '8', null, XMLDB_NOTNULL, null, 'audio', 'questionid');
@@ -84,7 +81,6 @@ function xmldb_qtype_recordrtc_upgrade(int $oldversion): bool {
     }
 
     if ($oldversion < 2020012202) {
-
         // Update existing values in the mediatype column.
         $DB->set_field('qtype_recordrtc_options', 'mediatype', 'audio', ['mediatype' => '1']);
         $DB->set_field('qtype_recordrtc_options', 'mediatype', 'video', ['mediatype' => '2']);
@@ -94,7 +90,6 @@ function xmldb_qtype_recordrtc_upgrade(int $oldversion): bool {
     }
 
     if ($oldversion < 2020012203) {
-
         // Get rows with relevant question ids to update mediatype column in qtype_recordrtc_options table.
         $toupdatecount = $DB->count_records_sql("
                 SELECT COUNT(1)
@@ -111,8 +106,11 @@ function xmldb_qtype_recordrtc_upgrade(int $oldversion): bool {
 
             $done = 0;
             foreach ($rs as $row) {
-                $pbar->update($done, $toupdatecount,
-                        "Creating options for record audio/video questions - $done/$toupdatecount (id = $row->id).");
+                $pbar->update(
+                    $done,
+                    $toupdatecount,
+                    "Creating options for record audio/video questions - $done/$toupdatecount (id = $row->id)."
+                );
 
                 $newoptions = new stdClass();
                 $newoptions->questionid = $row->id;
@@ -122,8 +120,11 @@ function xmldb_qtype_recordrtc_upgrade(int $oldversion): bool {
 
                 $done++;
             }
-            $pbar->update($done, $toupdatecount,
-                    "Creating options for record audio questions - $done/$toupdatecount.");
+            $pbar->update(
+                $done,
+                $toupdatecount,
+                "Creating options for record audio questions - $done/$toupdatecount."
+            );
             $rs->close();
         }
 
@@ -133,7 +134,6 @@ function xmldb_qtype_recordrtc_upgrade(int $oldversion): bool {
 
     // Change the mediatype of questions with multiple audio inputs for 'audio' to 'customav'.
     if ($oldversion < 2020101900) {
-
         // Add semicolons between statements in questionvariables.
         $toupdatecount = $DB->count_records_sql("
                 SELECT COUNT(1)
@@ -150,17 +150,23 @@ function xmldb_qtype_recordrtc_upgrade(int $oldversion): bool {
 
             $done = 0;
             foreach ($rs as $row) {
-                $pbar->update($done, $toupdatecount,
+                $pbar->update(
+                    $done,
+                    $toupdatecount,
                     "Changing the mediatype of questions with multiple audio inputs from 'audio' to 'customav' - " .
-                    "$done/$toupdatecount (id = $row->id).");
+                    "$done/$toupdatecount (id = $row->id)."
+                );
 
                 $DB->set_field('qtype_recordrtc_options', 'mediatype', 'customav', ['questionid' => $row->id]);
 
                 $done++;
             }
-            $pbar->update($done, $toupdatecount,
+            $pbar->update(
+                $done,
+                $toupdatecount,
                 "Changed the mediatype of questions with multiple audio inputs from 'audio' to 'customav' - " .
-                "$done/$toupdatecount.");
+                "$done/$toupdatecount."
+            );
             $rs->close();
         }
 
@@ -179,7 +185,6 @@ function xmldb_qtype_recordrtc_upgrade(int $oldversion): bool {
     }
 
     if ($oldversion < 2022011200) {
-
         // Define field pausing to be added to qtype_recordrtc_options.
         $table = new xmldb_table('qtype_recordrtc_options');
         $field = new xmldb_field('allowpausing', XMLDB_TYPE_INTEGER, '2', null, XMLDB_NOTNULL, null, '0', 'timelimitinseconds');
@@ -194,7 +199,6 @@ function xmldb_qtype_recordrtc_upgrade(int $oldversion): bool {
     }
 
     if ($oldversion < 2022041400) {
-
         // Define field canselfrate to be added to qtype_recordrtc_options.
         $table = new xmldb_table('qtype_recordrtc_options');
         $field = new xmldb_field('canselfrate', XMLDB_TYPE_INTEGER, '2', null, XMLDB_NOTNULL, null, '1', 'allowpausing');
@@ -218,7 +222,6 @@ function xmldb_qtype_recordrtc_upgrade(int $oldversion): bool {
     }
 
     if ($oldversion < 2022041900) {
-
         // Get rows with relevant question ids to update canselfrate column in qtype_recordrtc_options table.
         // Upgrade in upgrade.php needs to match current behaviour:
         // canselfrate gets set to 1 if question maxmark is non-zero, 0 if it is zero.
@@ -238,9 +241,12 @@ function xmldb_qtype_recordrtc_upgrade(int $oldversion): bool {
 
             $done = 0;
             foreach ($rs as $row) {
-                $pbar->update($done, $toupdatecount,
-                        "Setting default values of 'canselfrate' and 'canselfcomment' - " .
-                        "$done/$toupdatecount (id = $row->id).");
+                $pbar->update(
+                    $done,
+                    $toupdatecount,
+                    "Setting default values of 'canselfrate' and 'canselfcomment' - " .
+                    "$done/$toupdatecount (id = $row->id)."
+                );
 
                 // Some people reported they had questions with the qtype_recordrtc_options row missing.
                 // If we detect that, add the missing row.
@@ -263,9 +269,12 @@ function xmldb_qtype_recordrtc_upgrade(int $oldversion): bool {
 
                 $done++;
             }
-            $pbar->update($done, $toupdatecount,
-                    "Setting default values of 'canselfrate' and 'canselfcomment' - " .
-                    "$done/$toupdatecount.");
+            $pbar->update(
+                $done,
+                $toupdatecount,
+                "Setting default values of 'canselfrate' and 'canselfcomment' - " .
+                "$done/$toupdatecount."
+            );
             $rs->close();
         }
 
@@ -287,5 +296,3 @@ function xmldb_qtype_recordrtc_upgrade(int $oldversion): bool {
 
     return true;
 }
-
-

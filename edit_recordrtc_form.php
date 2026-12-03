@@ -28,7 +28,6 @@ require_once($CFG->dirroot . '/question/type/edit_question_form.php');
  * @license   http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class qtype_recordrtc_edit_form extends question_edit_form {
-
     /**
      * Get the current value for the question text that will be displayed in the form.
      *
@@ -94,14 +93,20 @@ class qtype_recordrtc_edit_form extends question_edit_form {
             widget_info::make_placeholder('recorder4', 'screen-video', 90),
         ];
         $placeholders = array_map(
-            function($placehodler) {
+            function ($placehodler) {
                 return html_writer::empty_tag('input', ['type' => 'text', 'readonly' => 'readonly', 'size' => '24',
                         'value' => $placehodler, 'onfocus' => 'this.select()',
                         'class' => 'form-control-plaintext d-inline-block w-auto me-3']);
-            }, $placeholders);
+            },
+            $placeholders
+        );
         $avplaceholder = $mform->createElement('static', 'avplaceholder', '', implode("\n", $placeholders));
-        $avplaceholdergroup = $mform->createElement('group', 'avplaceholdergroup',
-                get_string('avplaceholder', 'qtype_recordrtc'), [$avplaceholder]);
+        $avplaceholdergroup = $mform->createElement(
+            'group',
+            'avplaceholdergroup',
+            get_string('avplaceholder', 'qtype_recordrtc'),
+            [$avplaceholder]
+        );
         $mform->hideIf('avplaceholdergroup', 'mediatype', 'noteq', qtype_recordrtc::MEDIA_TYPE_CUSTOM_AV);
         $mform->insertElementBefore($avplaceholdergroup, 'defaultmark');
         $mform->addHelpButton('avplaceholdergroup', 'avplaceholder', 'qtype_recordrtc');
@@ -120,11 +125,17 @@ class qtype_recordrtc_edit_form extends question_edit_form {
         $mform->insertElementBefore($verify, 'defaultmark');
 
         // Field for timelimitinseconds.
-        $mform->addElement('duration', 'timelimitinseconds', get_string('timelimit', 'qtype_recordrtc'),
-                ['units' => [60, 1], 'optional' => false]);
+        $mform->addElement(
+            'duration',
+            'timelimitinseconds',
+            get_string('timelimit', 'qtype_recordrtc'),
+            ['units' => [60, 1], 'optional' => false]
+        );
         $mform->addHelpButton('timelimitinseconds', 'timelimit', 'qtype_recordrtc');
-        $mform->setDefault('timelimitinseconds',
-                $this->get_default_value('timelimitinseconds', qtype_recordrtc::DEFAULT_TIMELIMIT));
+        $mform->setDefault(
+            'timelimitinseconds',
+            $this->get_default_value('timelimitinseconds', qtype_recordrtc::DEFAULT_TIMELIMIT)
+        );
 
         $mform->addElement('selectyesno', 'allowpausing', get_string('allowpausing', 'qtype_recordrtc'), '');
         $mform->addHelpButton('allowpausing', 'allowpausing', 'qtype_recordrtc');
@@ -175,9 +186,13 @@ class qtype_recordrtc_edit_form extends question_edit_form {
         $mform->addElement('header', 'feedbackheader', get_string('feedbackheader', 'qtype_recordrtc'));
 
         foreach ($widgets as $widget) {
-            $mform->addElement('editor', $this->feedback_field_name($widget->name),
-                    get_string('feedbackfor', 'qtype_recordrtc', $widget->name),
-                    ['rows' => 3], $this->editoroptions);
+            $mform->addElement(
+                'editor',
+                $this->feedback_field_name($widget->name),
+                get_string('feedbackfor', 'qtype_recordrtc', $widget->name),
+                ['rows' => 3],
+                $this->editoroptions
+            );
             $mform->setType($widget->name, PARAM_RAW);
         }
     }
@@ -219,13 +234,13 @@ class qtype_recordrtc_edit_form extends question_edit_form {
             // Prepare the feedback editor to display files in draft area.
             $draftitemid = file_get_submitted_draft_itemid('feedback[' . $key . ']');
             $question->{$fieldname}['text'] = file_prepare_draft_area(
-                    $draftitemid,          // Draftid.
-                    $this->context->id,    // Context.
-                    'question',            // Component.
-                    'answerfeedback',      // Filarea.
-                    !empty($answer->id) ? (int) $answer->id : null, // Itemid.
-                    $this->fileoptions,    // Options.
-                    $answer->feedback      // Text.
+                $draftitemid, // Draftid.
+                $this->context->id, // Context.
+                'question', // Component.
+                'answerfeedback', // Filarea.
+                !empty($answer->id) ? (int) $answer->id : null, // Itemid.
+                $this->fileoptions, // Options.
+                $answer->feedback      // Text.
             );
             $question->{$fieldname}['itemid'] = $draftitemid;
             $question->{$fieldname}['format'] = $answer->feedbackformat;
@@ -240,7 +255,9 @@ class qtype_recordrtc_edit_form extends question_edit_form {
 
         // Validate placeholders in the question text.
         [$placeholdererrors, $updatedqtext] = (new qtype_recordrtc())->validate_widget_placeholders(
-                $fromform['questiontext']['text'], $fromform['mediatype']);
+            $fromform['questiontext']['text'],
+            $fromform['mediatype']
+        );
         if ($placeholdererrors) {
             $errors['questiontext'] = $placeholdererrors;
         }
@@ -259,12 +276,12 @@ class qtype_recordrtc_edit_form extends question_edit_form {
 
         // Validate the time limit.
         switch ($fromform['mediatype']) {
-            case qtype_recordrtc::MEDIA_TYPE_AUDIO :
+            case qtype_recordrtc::MEDIA_TYPE_AUDIO:
                 $maxtimelimit = get_config('qtype_recordrtc', 'audiotimelimit');
                 break;
 
-            case qtype_recordrtc::MEDIA_TYPE_VIDEO :
-            case qtype_recordrtc::MEDIA_TYPE_CUSTOM_AV :
+            case qtype_recordrtc::MEDIA_TYPE_VIDEO:
+            case qtype_recordrtc::MEDIA_TYPE_CUSTOM_AV:
                 // We are using the 'Max video recording duration' for customav media type,
                 // because it is shorter than 'Max audio recording duration' and we need to
                 // use the value of $data['timelimitinseconds'] as default for widgets in
@@ -272,7 +289,7 @@ class qtype_recordrtc_edit_form extends question_edit_form {
                 $maxtimelimit = get_config('qtype_recordrtc', 'videotimelimit');
                 break;
 
-            case qtype_recordrtc::MEDIA_TYPE_SCREEN :
+            case qtype_recordrtc::MEDIA_TYPE_SCREEN:
             case qtype_recordrtc::MEDIA_TYPE_SCREEN_VIDEO:
                 $maxtimelimit = get_config('qtype_recordrtc', 'screentimelimit');
                 break;
