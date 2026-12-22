@@ -36,7 +36,6 @@ require_once($CFG->dirroot . '/question/type/recordrtc/question.php');
  * @covers    \qtype_recordrtc_question
  */
 final class question_test extends \advanced_testcase {
-
     /**
      * Get a question instance to test.
      *
@@ -59,7 +58,6 @@ final class question_test extends \advanced_testcase {
         $response = ['recording' =>
             qtype_recordrtc_test_helper::make_recordings_saver(['moodle-tim.ogg' => 'recording.ogg'])];
         return [$q, $response];
-
     }
 
     /**
@@ -110,8 +108,10 @@ final class question_test extends \advanced_testcase {
      */
     public function test_summarise_response_with_files(): void {
         [$q, $responses] = $this->get_a_test_question_and_responses();
-        $this->assertEquals('development.ogg, installation.mp3, user_experience.ogg',
-            $q->summarise_response($responses));
+        $this->assertEquals(
+            'development.ogg, installation.mp3, user_experience.ogg',
+            $q->summarise_response($responses)
+        );
     }
 
     public function test_is_complete_response_blank(): void {
@@ -126,8 +126,10 @@ final class question_test extends \advanced_testcase {
 
     public function test_get_validation_error_blank(): void {
         $q = $this->get_a_test_question();
-        $this->assertEquals('Please complete your answer.',
-            $q->get_validation_error([]));
+        $this->assertEquals(
+            'Please complete your answer.',
+            $q->get_validation_error([])
+        );
     }
 
     public function test_get_validation_error_with_file(): void {

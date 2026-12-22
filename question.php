@@ -53,8 +53,10 @@ class qtype_recordrtc_question extends question_with_responses {
     #[\Override]
     public function make_behaviour(question_attempt $qa, $preferredbehaviour) {
         global $CFG;
-        if (is_readable($CFG->dirroot . '/question/behaviour/selfassess/behaviour.php') &&
-                question_engine::get_behaviour_type($preferredbehaviour)->can_questions_finish_during_the_attempt()) {
+        if (
+            is_readable($CFG->dirroot . '/question/behaviour/selfassess/behaviour.php') &&
+                question_engine::get_behaviour_type($preferredbehaviour)->can_questions_finish_during_the_attempt()
+        ) {
             return question_engine::make_behaviour('selfassess', $qa, $preferredbehaviour);
         } else {
             return question_engine::make_behaviour('manualgraded', $qa, $preferredbehaviour);
@@ -182,7 +184,10 @@ class qtype_recordrtc_question extends question_with_responses {
     #[\Override]
     public function is_same_response(array $prevresponse, array $newresponse): bool {
         return question_utils::arrays_same_at_key_missing_is_blank(
-                $prevresponse, $newresponse, 'recording');
+            $prevresponse,
+            $newresponse,
+            'recording'
+        );
     }
 
     #[\Override]
@@ -192,8 +197,14 @@ class qtype_recordrtc_question extends question_with_responses {
     }
 
     #[\Override]
-    public function check_file_access($qa, $options, $component, $filearea,
-            $args, $forcedownload): bool {
+    public function check_file_access(
+        $qa,
+        $options,
+        $component,
+        $filearea,
+        $args,
+        $forcedownload
+    ): bool {
         if ($component == 'question' && $filearea == 'response_recording') {
             // Response recording always accessible.
             return true;
@@ -210,7 +221,13 @@ class qtype_recordrtc_question extends question_with_responses {
             return false; // Not one of ours.
         }
 
-        return parent::check_file_access($qa, $options, $component, $filearea,
-                $args, $forcedownload);
+        return parent::check_file_access(
+            $qa,
+            $options,
+            $component,
+            $filearea,
+            $args,
+            $forcedownload
+        );
     }
 }

@@ -34,8 +34,11 @@
  */
 
 import Log from 'core/log';
-import ModalFactory from 'core/modal_factory';
+import ModalAlert from 'core/local/modal/alert';
 import Templates from 'core/templates';
+import {composite} from 'qtype_recordrtc/screen_video_compositor';
+import {initPipLauncher, setActiveWidget, refreshPipContent, closePip,
+    updatePipControls, updatePipTimer} from 'qtype_recordrtc/recorder_pip';
 
 /**
  * Verify that the question type can work. If not, show a warning.
@@ -56,6 +59,18 @@ function checkCanWork() {
         return 'nothttps';
     }
 }
+
+/**
+ * Map from a widget's media type to the tag name of the HTML element used to show it.
+ *
+ * @type {Object<string, string>}
+ */
+const MEDIA_ELEMENT_TAGS = {
+    audio: 'audio',
+    video: 'video',
+    screen: 'video',
+    'screen-video': 'video',
+};
 
 /**
  * Object for actually doing the recording.
@@ -87,6 +102,14 @@ function Recorder(widget, mediaSettings, owner, uploadInfo) {
      * @type {MediaStream} during recording, the stream of incoming media.
      */
     let mediaStream = null;
+
+    /**
+     * @type {Function} idempotent teardown for the current capture attempt (source streams,
+     * and for screen-video, the compositor). Reset to a no-op at the start of each startRecording().
+     */
+    let disposeCaptureSession = function() {
+        // No capture session to dispose.
+    };
 
     /**
      * @type {MediaRecorder} the recorder that is capturing stream.
@@ -125,11 +148,26 @@ function Recorder(widget, mediaSettings, owner, uploadInfo) {
      */
     let progressBarAnimation;
 
+    /**
+     * @type {object|null} animation object for the cloned PiP progress bar.
+     */
+    let pipProgressBarAnimation = null;
+
+    /**
+     * @type {number} last-known elapsed seconds, so a freshly (re)opened PiP progress bar
+     * can be seeded at the correct position instead of restarting from 0.
+     */
+    let recordingSeconds = 0;
+
+    /**
+     * @type {boolean} guards against concurrent stop requests while a stop is already in progress.
+     */
+    let isStopping = false;
+
     const button = widget.querySelector('button.qtype_recordrtc-main-button');
     const pauseButton = widget.querySelector('.qtype_recordrtc-pause-button button');
     const controlRow = widget.querySelector('.qtype_recordrtc-control-row');
-    const mediaElement = widget.querySelector('.qtype_recordrtc-media-player ' +
-        (mediaSettings.name === 'screen' ? 'video' : mediaSettings.name));
+    const mediaElement = widget.querySelector('.qtype_recordrtc-media-player ' + MEDIA_ELEMENT_TAGS[mediaSettings.name]);
     const noMediaPlaceholder = widget.querySelector('.qtype_recordrtc-no-recording-placeholder');
     const timeDisplay = widget.querySelector('.qtype_recordrtc-time-left');
     const progressBar = widget.querySelector('.qtype_recordrtc-time-left .qtype_recordrtc-timer-front');
@@ -141,6 +179,29 @@ function Recorder(widget, mediaSettings, owner, uploadInfo) {
     widget.addEventListener('click', handleButtonClick);
     this.uploadMediaToServer = uploadMediaToServer; // Make this method available.
 
+    if (mediaSettings.enableDPIP) {
+        try {
+            initPipLauncher(widget, {
+                performAction: performAction,
+                initProgressBarAnimation: (target) => {
+                    pipProgressBarAnimation = initProgressBarAnimation(target, recordingSeconds);
+                    if (widget.dataset.state === 'paused') {
+                        pipProgressBarAnimation.pause();
+                    } else if (widget.dataset.state === 'recording') {
+                        pipProgressBarAnimation.play();
+                    } else {
+                        pipProgressBarAnimation.pause();
+                    }
+                },
+                onPipClosed: () => {
+                    pipProgressBarAnimation = null;
+                },
+            });
+        } catch (diagError) {
+            Log.debug(diagError.stack);
+        }
+    }
+
     /**
      * Handles clicks on the start/stop and pause buttons.
      *
@@ -151,7 +212,22 @@ function Recorder(widget, mediaSettings, owner, uploadInfo) {
         if (!clickedButton || clickedButton.classList.contains('close')) {
             return; // It's not actually a button click or clicking a button to close the alert message.
         }
+        if (clickedButton.closest('[data-pip-launcher]')) {
+            return; // The PiP launcher never drives the recording-action dispatcher.
+        }
         e.preventDefault();
+        performAction(clickedButton === pauseButton ? 'pauseresume' : 'mainbutton');
+    }
+
+    /**
+     * Perform the recording action appropriate for the widget's current state.
+     *
+     * @param {string} action one of 'mainbutton', 'pauseresume', 'stop'.
+     */
+    function performAction(action) {
+        if (isStopping) {
+            return; // A stop is already in flight for this widget; ignore any other action.
+        }
         switch (widget.dataset.state) {
             case 'new':
             case 'recorded':
@@ -161,20 +237,30 @@ function Recorder(widget, mediaSettings, owner, uploadInfo) {
                 startSaving();
                 break;
             case 'recording':
-                if (clickedButton === pauseButton) {
+                if (action === 'pauseresume') {
                     pause();
                 } else {
                     stopRecording();
                 }
                 break;
             case 'paused':
-                if (clickedButton === pauseButton) {
+                if (action === 'pauseresume') {
                     resume();
                 } else {
                     stopRecording();
                 }
                 break;
         }
+    }
+
+    /**
+     * Clear the in-flight stop guard and re-enable all recorder controls.
+     * Called once a stop has settled, aborted or errored.
+     */
+    function clearStopping() {
+        isStopping = false;
+        enableAllButtons();
+        setActiveWidget(widget, false);
     }
 
     /**
@@ -213,10 +299,25 @@ function Recorder(widget, mediaSettings, owner, uploadInfo) {
 
         // Disable other question buttons when current widget stared recording.
         disableAllButtons();
+        if (mediaSettings.name === 'screen-video') {
+            setActiveWidget(widget, true);
+        }
 
         // Empty the array containing the previously recorded chunks.
         chunks = [];
         bytesRecordedSoFar = 0;
+
+        // Start each new attempt with a clean slate: whatever the previous attempt (if any)
+        // set this to has already run (see the callers of disposeCaptureSession()).
+        disposeCaptureSession = function() {
+            // No capture session to dispose.
+        };
+
+        // Screen + webcam video: composited capture.
+        if (mediaSettings.name === 'screen-video') {
+            startScreenVideoCapture();
+            return;
+        }
 
         // Normal case.
         if (mediaSettings.name !== 'screen') {
@@ -287,6 +388,86 @@ function Recorder(widget, mediaSettings, owner, uploadInfo) {
     }
 
     /**
+     * Build an idempotent disposer that stops the given source streams and, if provided,
+     * calls the compositor's own stop() to tear down its canvas/AudioContext resources.
+     *
+     * Ownership split: this disposer stops the *source* streams (screen, camera, mic) because
+     * the Recorder is what acquired them. The compositor's stop() only tears down what the
+     * compositor itself created (draw loop, AudioContext, output track) - it never touches the
+     * source streams, since it does not own them.
+     *
+     * @param {MediaStream[]} sources source streams to stop the tracks of.
+     * @param {Function|null} compositorStop the compositor's stop() function, or null if none.
+     * @return {Function} idempotent disposer.
+     */
+    function makeDisposer(sources, compositorStop) {
+        let disposed = false;
+        return function() {
+            if (disposed) {
+                return;
+            }
+            disposed = true;
+            if (compositorStop) {
+                compositorStop();
+            }
+            sources.forEach(source => {
+                if (!source) {
+                    return;
+                }
+                source.getTracks().forEach(track => track.stop());
+            });
+        };
+    }
+
+    /**
+     * Start a screen + webcam video capture: get the screen first, and only once that has
+     * succeeded, ask for the camera and microphone. This deliberately does not use
+     * Promise.allSettled from the start, because prompting for the camera before the user has
+     * even chosen a screen/window/tab to share is a confusing sequence for the user, and because
+     * a screen-share refusal should not leave a live camera stream open.
+     */
+    async function startScreenVideoCapture() {
+        try {
+            const screenStream = await navigator.mediaDevices.getDisplayMedia(mediaSettings.mediaConstraints);
+            screenStream.getVideoTracks()[0].addEventListener('ended', handleStopSharing);
+
+            const [cameraResult, micResult] = await Promise.allSettled([
+                navigator.mediaDevices.getUserMedia(mediaSettings.cameraConstraints),
+                navigator.mediaDevices.getUserMedia({audio: true}),
+            ]);
+
+            if (cameraResult.status !== 'fulfilled') {
+                // Without the camera there is nothing to composite. Dispose the screen too.
+                screenStream.getTracks().forEach(track => track.stop());
+                throw cameraResult.reason;
+            }
+            const cameraStream = cameraResult.value;
+            const micStream = micResult.status === 'fulfilled' ? micResult.value : null;
+            if (micResult.status !== 'fulfilled') {
+                Log.debug("Could not capture microphone. Continuing without. Reason: " + micResult.reason);
+            }
+
+            try {
+                const result = await composite(screenStream, cameraStream, micStream, {
+                    width: mediaSettings.width,
+                    height: mediaSettings.height,
+                });
+                disposeCaptureSession = makeDisposer([screenStream, cameraStream, micStream], result.stop);
+                handleCaptureStarting(result.stream);
+            } catch (error) {
+                screenStream.getTracks().forEach(track => track.stop());
+                cameraStream.getTracks().forEach(track => track.stop());
+                if (micStream) {
+                    micStream.getTracks().forEach(track => track.stop());
+                }
+                throw error;
+            }
+        } catch (error) {
+            handleCaptureFailed(error);
+        }
+    }
+
+    /**
      * Callback once getUserMedia has permission from the user to access the recording devices.
      *
      * @param {MediaStream} stream the stream to record.
@@ -305,6 +486,7 @@ function Recorder(widget, mediaSettings, owner, uploadInfo) {
                 break;
 
             case 'video':
+            case 'screen-video':
                 mediaElement.play();
                 mediaElement.controls = false;
 
@@ -327,6 +509,8 @@ function Recorder(widget, mediaSettings, owner, uploadInfo) {
         if (pauseButton) {
             pauseButton.disabled = false;
         }
+        // Re-clone the PiP controls so their enabled state matches the live controls.
+        refreshPipContent(widget);
     }
 
     /**
@@ -343,6 +527,7 @@ function Recorder(widget, mediaSettings, owner, uploadInfo) {
         mediaRecorder.start(1000); // Capture in one-second chunks. Firefox requires that.
 
         widget.dataset.state = 'recording';
+        updatePipControls(widget, 'pause');
         // Initialize and start the animation.
         initProgressBarAnimation();
         progressBarAnimation.play();
@@ -354,6 +539,7 @@ function Recorder(widget, mediaSettings, owner, uploadInfo) {
             controlRow.classList.add('d-flex');
             timeDisplay.classList.remove('hide');
         }
+        setActiveWidget(widget, true);
     }
 
     /**
@@ -364,12 +550,14 @@ function Recorder(widget, mediaSettings, owner, uploadInfo) {
             widget.dataset.state = 'new';
             mediaElement.parentElement.classList.add('hide');
             noMediaPlaceholder.classList.remove('hide');
-            setButtonLabel('startsharescreen');
+            setButtonLabel(mediaSettings.name === 'screen-video' ? 'startsharescreenvideox' : 'startsharescreen');
             button.blur();
+            disposeCaptureSession();
+            clearStopping();
         } else {
             const controlEl = widget.querySelector('.qtype_recordrtc-control-row');
             if (!controlEl.classList.contains('hide')) {
-                controlEl.querySelector('.qtype_recordrtc-stop-button').click();
+                performAction('stop');
             }
         }
         enableAllButtons();
@@ -377,9 +565,12 @@ function Recorder(widget, mediaSettings, owner, uploadInfo) {
 
     /**
      * Function to initialise progress bar animation.
+     *
+     * @param {HTMLElement} target the progress bar element to animate.
+     * @param {number} elapsedSeconds seconds already elapsed, to seed the animation position.
      */
-    function initProgressBarAnimation() {
-        progressBarAnimation = progressBar.animate([
+    function initProgressBarAnimation(target = progressBar, elapsedSeconds = 0) {
+        const animation = target => target.animate([
             {clipPath: 'inset(0 0 0 0%)'},
             {clipPath: 'inset(0 0 0 100%)'},
         ], {
@@ -387,6 +578,12 @@ function Recorder(widget, mediaSettings, owner, uploadInfo) {
             fill: 'forwards',
             delay: 0,
         });
+        const progressAnimation = animation(target);
+        if (target === progressBar) {
+            progressBarAnimation = progressAnimation;
+        }
+        progressAnimation.currentTime = elapsedSeconds * 1000;
+        return progressAnimation;
     }
 
     /**
@@ -432,6 +629,7 @@ function Recorder(widget, mediaSettings, owner, uploadInfo) {
         // Stop the count-down timer.
         stopCountdownTimer();
         setPauseButtonLabel('resume');
+        updatePipControls(widget, 'resume');
         mediaRecorder.pause();
         widget.dataset.state = 'paused';
         // Pause animate.
@@ -446,6 +644,7 @@ function Recorder(widget, mediaSettings, owner, uploadInfo) {
         resumeCountdownTimer();
         widget.dataset.state = 'recording';
         setPauseButtonLabel('pause');
+        updatePipControls(widget, 'pause');
         mediaRecorder.resume();
         // Resume animate.
         toggleProgressbarState();
@@ -455,6 +654,12 @@ function Recorder(widget, mediaSettings, owner, uploadInfo) {
      * Start recording (because the button was clicked or because we have reached a limit).
      */
     function stopRecording() {
+        if (isStopping) {
+            return; // A stop is already in flight; never re-enter it.
+        }
+        isStopping = true;
+        closePip(widget);
+
         // Disable the button while things change.
         button.disabled = true;
 
@@ -466,11 +671,13 @@ function Recorder(widget, mediaSettings, owner, uploadInfo) {
         button.classList.add('btn-outline-danger');
         if (pauseButton) {
             setPauseButtonLabel('pause');
+            updatePipControls(widget, 'pause', false);
             pauseButton.parentElement.classList.add('hide');
         }
 
         // Stop animate.
         progressBarAnimation.cancel();
+        pipProgressBarAnimation?.cancel();
 
         // Ask the recording to stop.
         mediaRecorder.stop();
@@ -480,6 +687,10 @@ function Recorder(widget, mediaSettings, owner, uploadInfo) {
         for (let i = 0; i < tracks.length; i++) {
             tracks[i].stop();
         }
+
+        // For screen-video, mediaStream above is only the composited canvas output. Also tear
+        // down the source streams (screen, camera, mic) and the compositor's own resources.
+        disposeCaptureSession();
     }
 
     /**
@@ -523,8 +734,10 @@ function Recorder(widget, mediaSettings, owner, uploadInfo) {
             if (chunks.length > 0) {
                 owner.notifyRecordingComplete(recorder);
             }
+            clearStopping();
             return true;
         }).catch(() => {
+            clearStopping();
             return false;
         });
     }
@@ -600,11 +813,13 @@ function Recorder(widget, mediaSettings, owner, uploadInfo) {
             mediaRecorder.stop();
         }
 
+        disposeCaptureSession();
+
         // Changes 'CertainError' -> 'gumcertain' to match language string names.
         const stringName = 'gum' + error.name.replace('Error', '').toLowerCase();
 
         owner.showAlert(stringName);
-        enableAllButtons();
+        clearStopping();
     }
 
     /**
@@ -676,12 +891,14 @@ function Recorder(widget, mediaSettings, owner, uploadInfo) {
      * secondsRemaining will decrease from 60 to 0.
      */
     function setLabelForTimer(secondsStart, secondsRemaining) {
+        recordingSeconds = secondsStart;
         // Set time label for timer back.
         backTimeEnd.innerText = getTimeLabelForTimer(secondsRemaining);
         backtimeStart.innerText = getTimeLabelForTimer(secondsStart);
         // Set time label for timer front.
         frontTimeEnd.innerText = getTimeLabelForTimer(secondsRemaining);
         fronttimeStart.innerText = getTimeLabelForTimer(secondsStart);
+        updatePipTimer(widget, getTimeLabelForTimer(secondsStart), getTimeLabelForTimer(secondsRemaining));
     }
 
     /**
@@ -999,6 +1216,9 @@ function Recorder(widget, mediaSettings, owner, uploadInfo) {
     function disableOrEnableButtons(enabled = false) {
         document.querySelectorAll('.que.recordrtc').forEach(record => {
             record.querySelectorAll('button, input[type=submit], input[type=button]').forEach(button => {
+                if (button.hasAttribute('data-pip-launcher')) {
+                    return; // The PiP launcher's own registry (recorder_pip.js) owns its enabled state.
+                }
                 button.disabled = !enabled;
             });
         });
@@ -1011,8 +1231,10 @@ function Recorder(widget, mediaSettings, owner, uploadInfo) {
         const animationState = progressBarAnimation.playState || 'running';
         if (animationState === 'running') {
             progressBarAnimation.pause();
+            pipProgressBarAnimation?.pause();
         } else {
             progressBarAnimation.play();
+            pipProgressBarAnimation?.play();
         }
     }
 
@@ -1020,7 +1242,7 @@ function Recorder(widget, mediaSettings, owner, uploadInfo) {
      * Check if media setting is video or screen.
      */
     function isVideoRecording() {
-        return mediaSettings.name === 'video' || mediaSettings.name === 'screen';
+        return mediaSettings.name === 'video' || mediaSettings.name === 'screen' || mediaSettings.name === 'screen-video';
     }
 }
 
@@ -1032,6 +1254,7 @@ function Recorder(widget, mediaSettings, owner, uploadInfo) {
  */
 function AudioSettings(bitRate) {
     this.name = 'audio';
+    this.enableDPIP = false;
     this.bitRate = parseInt(bitRate, 10);
     this.mediaConstraints = {
         audio: true
@@ -1052,6 +1275,7 @@ function AudioSettings(bitRate) {
  */
 function VideoSettings(bitRate, width, height) {
     this.name = 'video';
+    this.enableDPIP = false;
     this.bitRate = parseInt(bitRate, 10);
     this.width = parseInt(width, 10);
     this.height = parseInt(height, 10);
@@ -1079,6 +1303,7 @@ function VideoSettings(bitRate, width, height) {
  */
 function ScreenSettings(bitRate, width, height) {
     this.name = 'screen';
+    this.enableDPIP = true;
     this.bitRate = parseInt(bitRate, 10);
     this.width = parseInt(width, 10);
     this.height = parseInt(height, 10);
@@ -1102,6 +1327,30 @@ function ScreenSettings(bitRate, width, height) {
         'video/webm;codecs=h264,opus',
     ];
 }
+
+/**
+ * Object that controls the settings for recording screen with a webcam video inset.
+ *
+ * Inherits the screen-recording settings (same profile as ScreenSettings, per the
+ * screen-profile inheritance decision), and adds the constraints for the inset webcam.
+ *
+ * @param {string} bitRate desired screen bitrate.
+ * @param {string} width desired width.
+ * @param {string} height desired height.
+ * @constructor
+ */
+function ScreenVideoSettings(bitRate, width, height) {
+    ScreenSettings.call(this, bitRate, width, height);
+    this.name = 'screen-video';
+    this.cameraConstraints = {
+        video: {
+            width: {ideal: 320},
+            height: {ideal: 240},
+        },
+    };
+}
+ScreenVideoSettings.prototype = Object.create(ScreenSettings.prototype);
+ScreenVideoSettings.prototype.constructor = ScreenVideoSettings;
 
 /**
  * Represents one record audio or video question.
@@ -1130,7 +1379,8 @@ function RecordRtcQuestion(questionId, settings) {
     const thisQuestion = this;
 
     // We may have more than one widget in a question.
-    questionDiv.querySelectorAll('.qtype_recordrtc-audio-widget, .qtype_recordrtc-video-widget, .qtype_recordrtc-screen-widget')
+    questionDiv.querySelectorAll('.qtype_recordrtc-audio-widget, .qtype_recordrtc-video-widget, ' +
+        '.qtype_recordrtc-screen-widget, .qtype_recordrtc-screen-video-widget')
         .forEach(function(widget) {
             // Get the appropriate options.
             let typeInfo;
@@ -1140,6 +1390,9 @@ function RecordRtcQuestion(questionId, settings) {
                     break;
                 case 'screen':
                     typeInfo = new ScreenSettings(settings.screenBitRate, settings.screenWidth, settings.screenHeight);
+                    break;
+                case 'screen-video':
+                    typeInfo = new ScreenVideoSettings(settings.screenBitRate, settings.screenWidth, settings.screenHeight);
                     break;
                 default:
                     typeInfo = new VideoSettings(settings.videoBitRate, settings.videoWidth, settings.videoHeight);
@@ -1160,7 +1413,8 @@ function RecordRtcQuestion(questionId, settings) {
      */
     function setSubmitButtonState() {
         let anyRecorded = false;
-        questionDiv.querySelectorAll('.qtype_recordrtc-audio-widget, .qtype_recordrtc-video-widget, .qtype_recordrtc-screen-widget')
+        questionDiv.querySelectorAll('.qtype_recordrtc-audio-widget, .qtype_recordrtc-video-widget, ' +
+            '.qtype_recordrtc-screen-widget, .qtype_recordrtc-screen-video-widget')
             .forEach(function(widget) {
                 if (widget.dataset.state === 'recorded') {
                     anyRecorded = true;
@@ -1183,8 +1437,7 @@ function RecordRtcQuestion(questionId, settings) {
      * @return {Promise}
      */
     function showAlert(subject) {
-        return ModalFactory.create({
-            type: ModalFactory.types.ALERT,
+        return ModalAlert.create({
             title: M.util.get_string(subject + '_title', 'qtype_recordrtc'),
             body: M.util.get_string(subject, 'qtype_recordrtc'),
         }).then(function(modal) {
@@ -1211,7 +1464,8 @@ function RecordRtcQuestion(questionId, settings) {
 function addPlaybackErrorHandlingToVideoElements(questionId) {
     const questionDiv = document.getElementById(questionId);
     // Retrieve all video and screen widgets.
-    const mediaElements = questionDiv.querySelectorAll('.qtype_recordrtc-screen-widget, .qtype_recordrtc-video-widget');
+    const mediaElements = questionDiv.querySelectorAll(
+        '.qtype_recordrtc-screen-widget, .qtype_recordrtc-video-widget, .qtype_recordrtc-screen-video-widget');
 
     // We only need to do some if any have a recording.
     if (!Array.prototype.some.call(mediaElements, media => (media.querySelector('video:not([data-source=""])') !== null))) {
@@ -1223,7 +1477,8 @@ function addPlaybackErrorHandlingToVideoElements(questionId) {
             closebutton: true,
             announce: true,
             message: questionDiv.querySelector(
-                '.qtype_recordrtc-video-widget, .qtype_recordrtc-screen-widget').dataset.errorMessage,
+                '.qtype_recordrtc-video-widget, .qtype_recordrtc-screen-widget, ' +
+                '.qtype_recordrtc-screen-video-widget').dataset.errorMessage,
         }
     ).then(({html}) => {
         // Loop through the mediaElements list.

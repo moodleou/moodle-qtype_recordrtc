@@ -32,7 +32,7 @@ $string['audiotimelimit_desc'] = 'Maximum time that a question author can set fo
 $string['avplaceholder'] = 'Widget placeholders';
 $string['avplaceholder_help'] = 'Place one or more recording widgets anywhere in the question text. You can copy the examples here.
 
-Each placeholder requires, in double square brackets, a unique name (e.g. \'recorder1\'), a type (\'audio\' or \'video\' or \'screen\') and an optional duration, separated by colons. The duration should be expressed like \'30s\' or \'05m45s\'. When no duration is set, the widget will default to the maximum recording duration.
+Each placeholder requires, in double square brackets, a unique name (e.g. \'recorder1\'), a type (\'audio\' or \'video\' or \'screen\' or \'screen-video\') and an optional duration, separated by colons. The duration should be expressed like \'30s\' or \'05m45s\'. When no duration is set, the widget will default to the maximum recording duration.
 
 You may be able to apply formatting to the widget, such as changing its alignment or placing it in a table.';
 $string['canselfcomment'] = 'Students can self-comment';
@@ -45,7 +45,7 @@ $string['err_audiotimelimit'] = 'Maximum audio recording duration cannot be grea
 $string['err_closesquarebrackets'] = 'Missing close square bracket(s). {$a->format}';
 $string['err_compatibility'] = 'While iOS/iPadOS devices can record video files in open formats, they cannot currently play them back. Until Apple fix this, you will have to use another device to view this video.';
 $string['err_opensquarebrackets'] = 'Missing open square bracket(s). {$a->format}';
-$string['err_placeholderformat'] = 'The placeholder format is either [[name:audio:duration]] or [[name:video:duration]], where name can only contain lower-case letters, numbers, hyphens and underscores, and must be no more than 32 characters long. The duration is optional and should be like \'01m20s\', \'02m\' or \'45s\'.';
+$string['err_placeholderformat'] = 'The placeholder format is [[name:type:duration]], where type is \'audio\', \'video\', \'screen\' or \'screen-video\', and name can only contain lower-case letters, numbers, hyphens and underscores, and must be no more than 32 characters long. The duration is optional and should be like \'01m20s\', \'02m\' or \'45s\'.';
 $string['err_placeholderincorrectformat'] = 'A placeholder in the question text is not in the correct format.';
 $string['err_placeholdermediatype'] = 'Widget type ‘{$a->text}’ is not valid.';
 $string['err_placeholdermissingduration'] = '{$a} is missing duration. Only include the last colon if a duration is given. The colon has been removed for you.';
@@ -90,7 +90,9 @@ $string['mediatype_help'] = 'Is the student being asked to record only one audio
 
 <b>Single screen-recording:</b> A screen recorder/player will be displayed at the bottom of the question text.
 
-<b>Multiple widgets:</b> placeholders for any number of the above sorts of inputs can be added to the question text. For example [[name1:audio]] or [[name2:video]] or [[name3:screen]]. The names must all be different and become the file names of the recordings.';
+<b>Single screen-recording with video:</b> A screen recorder/player, with a webcam video inset, will be displayed at the bottom of the question text.
+
+<b>Multiple widgets:</b> placeholders for any number of the above sorts of inputs can be added to the question text. For example [[name1:audio]] or [[name2:video]] or [[name3:screen]] or [[name4:screen-video]]. The names must all be different and become the file names of the recordings.';
 $string['nearingmaxsize'] = 'You have attained the maximum size limit for file uploads';
 $string['nearingmaxsize_title'] = 'Recording stopped';
 $string['norecording'] = 'No recording';
@@ -101,19 +103,21 @@ $string['optionsforaudioandvideo'] = 'Audio and video options';
 $string['optionsforscreen'] = 'Screen recording options';
 $string['optionsforvideo'] = 'Video options';
 $string['pause'] = 'Pause';
+$string['pipopen'] = 'Open floating controls';
+$string['pipopened'] = 'Picture-in-Picture window opened.';
 $string['pleaserecordsomethingineachpart'] = 'Please complete your answer.';
 $string['pluginname'] = 'Record audio/video';
-$string['pluginname_help'] = 'Students respond to the question text by recording audio, video or screen-recording (or a mixture of any combination if you select the \'Multiple widgets\' option) directly into their browser. This can then be graded manually, or by self-assessment if you have installed The Open University\'s free optional behaviour plugin.';
+$string['pluginname_help'] = 'Students respond to the question text by recording audio, video, screen-recording or screen-recording with webcam video (or a mixture of any combination if you select the \'Multiple widgets\' option) directly into their browser. This can then be graded manually, or by self-assessment if you have installed The Open University\'s free optional behaviour plugin.';
 $string['pluginname_link'] = 'question/type/recordrtc';
 $string['pluginnameadding'] = 'Adding a record audio/video question';
 $string['pluginnameediting'] = 'Editing a record audio/video question';
-$string['pluginnamesummary'] = 'Students respond to the question text by recording audio, video or screen-recording (or a mixture of any combination if you select the \'Multiple widgets\' option) directly into their browser. This can then be graded manually, or by self-assessment if you have installed The Open University\'s free optional behaviour plugin.';
+$string['pluginnamesummary'] = 'Students respond to the question text by recording audio, video, screen-recording or screen-recording with webcam video (or a mixture of any combination if you select the \'Multiple widgets\' option) directly into their browser. This can then be graded manually, or by self-assessment if you have installed The Open University\'s free optional behaviour plugin.';
 $string['privacy:metadata'] = 'Record audio/video question type plugin allows question authors to set default options as user preferences.';
 $string['privacy:preference:allowpausing'] = 'The \'Pause\' button is disabled/enabled for a given question.';
 $string['privacy:preference:canselfcomment'] = 'The \'self commenting\' functionality is disabled/enabled for a given question.';
 $string['privacy:preference:canselfrate'] = 'The \'self rating\' functionality is disabled/enabled for a given question.';
 $string['privacy:preference:defaultmark'] = 'The default mark set for a given question.';
-$string['privacy:preference:mediatype'] = 'Whether media type is set to \'Single audio\', \'Single video\' or \'Multiple widgets\'';
+$string['privacy:preference:mediatype'] = 'Whether media type is set to \'Single audio\', \'Single video\', \'Single screen-recording\', \'Single screen-recording with video\' or \'Multiple widgets\'';
 $string['privacy:preference:timelimitinseconds'] = 'The \'Maximum recording duration\' set for a given question.';
 $string['recordagain'] = 'Re-record';
 $string['recordagainx'] = 'Re-record {$a}';
@@ -121,6 +125,7 @@ $string['recordingfailed'] = 'Recording failed';
 $string['recordrtc:downloadrecordings'] = 'Download recordings';
 $string['resume'] = 'Resume';
 $string['screen'] = 'Single screen-recording';
+$string['screen-video'] = 'Single screen-recording with video';
 $string['screenbitrate'] = 'Screen bitrate';
 $string['screenbitrate_desc'] = 'Quality of Screen recording (larger number means higher quality)';
 $string['screensize'] = 'Video output resolution';
@@ -133,6 +138,7 @@ $string['startcamerax'] = 'Start camera {$a}';
 $string['startrecording'] = 'Start recording';
 $string['startrecordingx'] = 'Start recording {$a}';
 $string['startsharescreen'] = 'Start screen recording';
+$string['startsharescreenvideox'] = 'Start screen and camera recording {$a}';
 $string['startsharescreenx'] = 'Start screen recording {$a}';
 $string['stoprecording'] = 'Stop recording';
 $string['timedisplay'] = '{$a->mins}:{$a->secs}';

@@ -1,5 +1,8 @@
 # Change log for the Record audio and video question type
 
+## Changes in 2.1
+* This version is compatible with Moodle 5.3.
+
 ## Changes in 2.0
 * This version is compatible with Moodle 5.0.
 * A new Behat test has been added to test the answer sheet report for Record RTC questions

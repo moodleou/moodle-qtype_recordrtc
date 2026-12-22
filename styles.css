@@ -13,16 +13,30 @@
 
 /* Other styles used while the question is being attempted. */
 .que.recordrtc .qtype_recordrtc-no-recording-placeholder,
-.que.recordrtc .qtype_recordrtc-time-left {
+.que.recordrtc .qtype_recordrtc-time-left,
+.qtype-recordrtc-pip .qtype_recordrtc-time-left {
     color: #676463;
 }
 .que.recordrtc .qtype_recordrtc-no-recording-placeholder,
-.que.recordrtc .qtype_recordrtc-time-left {
+.que.recordrtc .qtype_recordrtc-time-left,
+.qtype-recordrtc-pip .qtype_recordrtc-time-left {
     background-color: #f0f0f1;
 }
 .que.recordrtc .qtype_recordrtc-download-icon img {
     height: 28px;
     width: 28px;
+}
+
+.qtype_recordrtc-main-row {
+    display: flex;
+}
+.que.recordrtc .qtype_recordrtc-main-row .qtype_recordrtc-main-button {
+    flex: 1 1 auto;
+    width: auto;
+}
+.que.recordrtc .qtype_recordrtc-main-row .qtype_recordrtc-pip-launcher {
+    flex: 0 0 auto;
+    width: auto;
 }
 .que.recordrtc .specificfeedback {
     margin: 0 0 0.5em;
@@ -32,12 +46,13 @@
 }
 
 /* Styles used on the editing form. */
-body#page-question-type-recordrtc.path-question-type .form-group[data-groupname=timelimitinseconds] .sr-only,
-body#page-question-type-recordrtc.path-question-type .form-group[data-groupname=timelimitinseconds] .visually-hidden {
+body#page-question-type-recordrtc.path-question-type .ou-was-form-group[data-groupname=timelimitinseconds] .sr-only,
+body#page-question-type-recordrtc.path-question-type .ou-was-form-group[data-groupname=timelimitinseconds] .visually-hidden {
     display: none;
 }
 
-.que.recordrtc .qtype_recordrtc-progressbar {
+.que.recordrtc .qtype_recordrtc-progressbar,
+.qtype-recordrtc-pip .qtype_recordrtc-progressbar {
     left: 0;
     right: 0;
     top: 0;
@@ -45,13 +60,20 @@ body#page-question-type-recordrtc.path-question-type .form-group[data-groupname=
     border: 1px solid #000;
 }
 
-.que.recordrtc .qtype_recordrtc-progressbar.qtype_recordrtc-timer-back {
+.que.recordrtc .qtype_recordrtc-progressbar.qtype_recordrtc-timer-back,
+.qtype-recordrtc-pip .qtype_recordrtc-progressbar.qtype_recordrtc-timer-back {
     background: #0b55a8;
     color: #fff;
 }
 
-.que.recordrtc .qtype_recordrtc-progressbar.qtype_recordrtc-timer-front {
+.que.recordrtc .qtype_recordrtc-progressbar.qtype_recordrtc-timer-front,
+.qtype-recordrtc-pip .qtype_recordrtc-progressbar.qtype_recordrtc-timer-front {
     background: #f0f0f1;
     color: #000;
     z-index: 1;
+}
+
+.qtype-recordrtc-pip .qtype_recordrtc-control-row {
+    flex-wrap: wrap;
+    row-gap: 0.25rem;
 }

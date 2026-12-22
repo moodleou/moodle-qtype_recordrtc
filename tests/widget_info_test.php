@@ -34,7 +34,6 @@ require_once($CFG->dirroot . '/question/type/recordrtc/question.php');
  * @covers    \qtype_recordrtc\widget_info
  */
 final class widget_info_test extends \advanced_testcase {
-
     /**
      * Data provider for test_convert_duration_to_seconds.
      *
@@ -122,6 +121,18 @@ final class widget_info_test extends \advanced_testcase {
         $this->assertEquals(67, $widget->maxduration);
 
         $widget = new widget_info('welcome', 'screen', 45);
+        $this->assertEquals(45, $widget->maxduration);
+    }
+
+    public function test_constructor_enforces_admin_time_limits_for_screenvideo(): void {
+        $this->resetAfterTest();
+
+        set_config('screentimelimit', 67, 'qtype_recordrtc');
+
+        $widget = new widget_info('welcome', 'screen-video', 89);
+        $this->assertEquals(67, $widget->maxduration);
+
+        $widget = new widget_info('welcome', 'screen-video', 45);
         $this->assertEquals(45, $widget->maxduration);
     }
 }

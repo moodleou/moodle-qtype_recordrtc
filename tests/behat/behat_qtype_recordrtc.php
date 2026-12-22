@@ -31,6 +31,17 @@ require_once(__DIR__ . '/../../../../../lib/behat/behat_base.php');
  * Steps definitions related with the record media question type.
  */
 class behat_qtype_recordrtc extends behat_base {
+    /**
+     * Open the bulk actions menu on Moodle versions that have one.
+     *
+     * @When I open the question bank bulk actions menu if present
+     */
+    public function open_question_bank_bulk_actions_menu_if_present(): void {
+        $button = $this->getSession()->getPage()->findButton(get_string('withselected', 'question'));
+        if ($button) {
+            $button->click();
+        }
+    }
 
     /**
      * Make it as if the specified user has recorded the given fixture file.
@@ -96,7 +107,6 @@ class behat_qtype_recordrtc extends behat_base {
                     if (button) {
                         button.disabled = false;
                     }
-                }())"
-        );
+                }())");
     }
 }

@@ -24,19 +24,17 @@
 
 use qtype_recordrtc\widget_info;
 
-
 /**
  * Test helper class for the record audio, video and screen question type.
  */
 class qtype_recordrtc_test_helper extends question_test_helper {
-
     /**
      * Get template name.
      *
      * @return array|string[]
      */
     public function get_test_questions(): array {
-        return ['audio', 'customav', 'screen'];
+        return ['audio', 'customav', 'screen', 'screenvideo'];
     }
 
     /**
@@ -122,6 +120,47 @@ class qtype_recordrtc_test_helper extends question_test_helper {
     }
 
     /**
+     * Makes a screenvideo question instance.
+     *
+     * @return qtype_recordrtc_question
+     */
+    public function make_recordrtc_question_screenvideo(): qtype_recordrtc_question {
+        question_bank::load_question_definition_classes('recordrtc');
+        $q = new qtype_recordrtc_question();
+        test_question_maker::initialise_a_question($q);
+        $q->name = 'Record screen and video question';
+        $q->questiontext = '<p>Please record your screen and webcam.</p>';
+        $q->generalfeedback = '<p>I hope you have shown it clearly.</p>';
+        $q->qtype = question_bank::get_qtype('recordrtc');
+        $q->widgets = ['recording' => new widget_info('recording', 'screen-video')];
+        return $q;
+    }
+
+    /**
+     * Make the data what would be received from the editing form for a screenvideo question.
+     *
+     * @return stdClass the data that would be returned by $form->get_gata();
+     */
+    public function get_recordrtc_question_form_data_screenvideo(): stdClass {
+        $fromform = new stdClass();
+
+        $fromform->name = 'Record screen and video question';
+        $fromform->questiontext = [
+            'text' => '<p>Please record your screen and webcam.</p>',
+            'format' => FORMAT_HTML,
+        ];
+        $fromform->mediatype = 'screen-video';
+        $fromform->timelimitinseconds = 30;
+        $fromform->defaultmark = 1.0;
+        $fromform->generalfeedback = [
+            'text' => '<p>I hope you have shown it clearly.</p>',
+            'format' => FORMAT_HTML,
+        ];
+
+        return $fromform;
+    }
+
+    /**
      * Make the data what would be received from the editing form for an audio question.
      *
      * @return stdClass the data that would be returned by $form->get_gata();
@@ -138,6 +177,29 @@ class qtype_recordrtc_test_helper extends question_test_helper {
 
         $questiondata->options = new stdClass();
         $questiondata->options->mediatype = 'audio';
+        $questiondata->options->timelimitinseconds = 30;
+        $questiondata->options->answers = [];
+
+        return $questiondata;
+    }
+
+    /**
+     * Make the data what would be received from the editing form for a screenvideo question.
+     *
+     * @return stdClass the data that would be returned by $form->get_gata();
+     */
+    public function get_recordrtc_question_data_screenvideo(): stdClass {
+        $questiondata = new stdClass();
+        test_question_maker::initialise_question_data($questiondata);
+
+        $questiondata->qtype = 'recordrtc';
+        $questiondata->name = 'Record screen and video question';
+        $questiondata->questiontext = '<p>Please record your screen and webcam.</p>';
+        $questiondata->generalfeedback = '<p>I hope you have shown it clearly.</p>';
+        $questiondata->defaultmark = 1.0;
+
+        $questiondata->options = new stdClass();
+        $questiondata->options->mediatype = 'screen-video';
         $questiondata->options->timelimitinseconds = 30;
         $questiondata->options->answers = [];
 
@@ -358,7 +420,10 @@ class qtype_recordrtc_test_helper extends question_test_helper {
      * @return question_file_saver a question_file_saver that contains the given amount of dummy files, for use in testing.
      */
     public static function make_recordings_saver(array $fixturefiles): question_file_saver {
-        return new question_file_saver(self::make_recordings_in_draft_area($fixturefiles),
-            'question', 'response_recording');
+        return new question_file_saver(
+            self::make_recordings_in_draft_area($fixturefiles),
+            'question',
+            'response_recording'
+        );
     }
 }

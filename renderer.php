@@ -31,6 +31,8 @@ use qtype_recordrtc\output\video_playback;
 use qtype_recordrtc\output\video_recorder;
 use qtype_recordrtc\output\screen_playback;
 use qtype_recordrtc\output\screen_recorder;
+use qtype_recordrtc\output\screen_video_playback;
+use qtype_recordrtc\output\screen_video_recorder;
 
 /**
  * Generates output for record audio and video questions.
@@ -39,7 +41,6 @@ use qtype_recordrtc\output\screen_recorder;
  * @license   http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class qtype_recordrtc_renderer extends qtype_renderer {
-
     #[\Override]
     public function formulation_and_controls(question_attempt $qa, question_display_options $options): string {
         /** @var qtype_recordrtc_question $question */
@@ -61,8 +62,11 @@ class qtype_recordrtc_renderer extends qtype_renderer {
         }
 
         if ($qa->get_state() == question_state::$invalid) {
-            $output .= html_writer::nonempty_tag('div',
-                    $question->get_validation_error([]), ['class' => 'validationerror']);
+            $output .= html_writer::nonempty_tag(
+                'div',
+                $question->get_validation_error([]),
+                ['class' => 'validationerror']
+            );
         }
 
         // Before we prepare the question text for display, which include applying the
@@ -70,11 +74,20 @@ class qtype_recordrtc_renderer extends qtype_renderer {
         // <span class="nolink">...</span> tags.
         $questiontext = $question->questiontext;
         foreach ($question->widgets as $widget) {
-            $questiontext = str_replace($widget->placeholder, $widget->get_protected_placeholder(),
-                    $questiontext);
+            $questiontext = str_replace(
+                $widget->placeholder,
+                $widget->get_protected_placeholder(),
+                $questiontext
+            );
         }
-        $questiontext = $question->format_text($questiontext, $question->questiontextformat,
-                $qa, 'question', 'questiontext', $question->id);
+        $questiontext = $question->format_text(
+            $questiontext,
+            $question->questiontextformat,
+            $qa,
+            'question',
+            'questiontext',
+            $question->id
+        );
 
         // Replace all the placeholders with the corresponding recording or player widget.
         foreach ($question->widgets as $widget) {
@@ -96,6 +109,9 @@ class qtype_recordrtc_renderer extends qtype_renderer {
                     case 'screen':
                         $playback = new screen_playback($filename, $recordingurl, $candownload);
                         break;
+                    case 'screen-video':
+                        $playback = new screen_video_playback($filename, $recordingurl, $candownload);
+                        break;
                     default:
                         $playback = new video_playback($filename, $recordingurl, $candownload);
                         break;
@@ -108,13 +124,18 @@ class qtype_recordrtc_renderer extends qtype_renderer {
                     // option too.
                     if (($options->feedback || $options->generalfeedback) && $widget->feedback !== '') {
                         $thisitem .= html_writer::div(
-                                $question->format_text(
-                                        $widget->feedback, $widget->feedbackformat,
-                                        $qa, 'question', 'answerfeedback', $widget->answerid),
-                                'specificfeedback');
+                            $question->format_text(
+                                $widget->feedback,
+                                $widget->feedbackformat,
+                                $qa,
+                                'question',
+                                'answerfeedback',
+                                $widget->answerid
+                            ),
+                            'specificfeedback'
+                        );
                     }
                 }
-
             } else {
                 // Being attempted.
                 if ($existingfile) {
@@ -125,16 +146,40 @@ class qtype_recordrtc_renderer extends qtype_renderer {
 
                 switch ($widget->type) {
                     case 'audio':
-                        $recorder = new audio_recorder($filename,
-                            $widget->maxduration, $question->allowpausing, $recordingurl, $candownload);
+                        $recorder = new audio_recorder(
+                            $filename,
+                            $widget->maxduration,
+                            $question->allowpausing,
+                            $recordingurl,
+                            $candownload
+                        );
                         break;
                     case 'screen':
-                        $recorder = new screen_recorder($filename,
-                            $widget->maxduration, $question->allowpausing, $recordingurl, $candownload);
+                        $recorder = new screen_recorder(
+                            $filename,
+                            $widget->maxduration,
+                            $question->allowpausing,
+                            $recordingurl,
+                            $candownload
+                        );
+                        break;
+                    case 'screen-video':
+                        $recorder = new screen_video_recorder(
+                            $filename,
+                            $widget->maxduration,
+                            $question->allowpausing,
+                            $recordingurl,
+                            $candownload
+                        );
                         break;
                     default:
-                        $recorder = new video_recorder($filename,
-                            $widget->maxduration, $question->allowpausing, $recordingurl, $candownload);
+                        $recorder = new video_recorder(
+                            $filename,
+                            $widget->maxduration,
+                            $question->allowpausing,
+                            $recordingurl,
+                            $candownload
+                        );
                         break;
                 }
 
@@ -150,7 +195,8 @@ class qtype_recordrtc_renderer extends qtype_renderer {
         if (!$options->readonly) {
             // Initialise the JavaScript.
             $repositories = repository::get_instances(
-                    ['type' => 'upload', 'currentcontext' => $options->context]);
+                ['type' => 'upload', 'currentcontext' => $options->context]
+            );
             if (empty($repositories)) {
                 throw new moodle_exception('errornouploadrepo', 'moodle');
             }
@@ -171,11 +217,17 @@ class qtype_recordrtc_renderer extends qtype_renderer {
                 'screenHeight' => (int) $videoscreenheight,
             ];
             $this->page->requires->strings_for_js($this->strings_for_js(), 'qtype_recordrtc');
-            $this->page->requires->js_call_amd('qtype_recordrtc/avrecording', 'init',
-                [$qa->get_outer_question_div_unique_id(), $setting]);
+            $this->page->requires->js_call_amd(
+                'qtype_recordrtc/avrecording',
+                'init',
+                [$qa->get_outer_question_div_unique_id(), $setting]
+            );
         }
-        $this->page->requires->js_call_amd('qtype_recordrtc/avrecording', 'addPlaybackErrorHandlingToVideoElements',
-            [$qa->get_outer_question_div_unique_id()]);
+        $this->page->requires->js_call_amd(
+            'qtype_recordrtc/avrecording',
+            'addPlaybackErrorHandlingToVideoElements',
+            [$qa->get_outer_question_div_unique_id()]
+        );
 
         return $output;
     }
@@ -215,12 +267,15 @@ class qtype_recordrtc_renderer extends qtype_renderer {
             'nearingmaxsize',
             'nearingmaxsize_title',
             'pause',
+            'pipopen',
+            'pipopened',
             'recordagainx',
             'recordingfailed',
             'resume',
             'startrecording',
             'stoprecording',
             'startsharescreen',
+            'startsharescreenvideox',
             'timedisplay',
             'uploadaborted',
             'uploadcomplete',

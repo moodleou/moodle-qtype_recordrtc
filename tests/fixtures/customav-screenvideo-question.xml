@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<quiz>
+<!-- question: 1 -->
+  <question type="recordrtc">
+    <name>
+      <text>Record mixed screen-video question</text>
+    </name>
+    <questiontext format="html">
+      <text><![CDATA[<p>Please introduce yourself and then demonstrate your work.</p>
+        <p>Introduction: [[intro:audio]]</p>
+        <p>Demonstration: [[demo:screen-video:45s]]</p>]]></text>
+    </questiontext>
+    <generalfeedback format="html">
+      <text><![CDATA[<p>I hope you have shown it clearly.</p>]]></text>
+    </generalfeedback>
+    <defaultgrade>1</defaultgrade>
+    <penalty>0</penalty>
+    <hidden>0</hidden>
+    <idnumber></idnumber>
+    <mediatype>customav</mediatype>
+    <timelimitinseconds>30</timelimitinseconds>
+  </question>
+</quiz>
